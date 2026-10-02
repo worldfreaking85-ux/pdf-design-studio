@@ -1,0 +1,12 @@
+/* Styles for File menu and dialog triggers */
+.file-menu-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.file-badge {
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+}

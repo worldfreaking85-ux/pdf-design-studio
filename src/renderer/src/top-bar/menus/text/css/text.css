@@ -1,0 +1,10 @@
+/* Styles for Text menu, typography controls & alignments */
+.text-menu-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.text-format-shortcut {
+  color: var(--muted);
+  font-size: 11px;
+}

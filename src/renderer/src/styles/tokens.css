@@ -1,0 +1,65 @@
+:root {
+  --bg: #e6eaef;
+  --panel: #ffffff;
+  --panel-2: #f5f7fa;
+  --line: #dde2e9;
+  --ink: #1a2233;
+  --muted: #667085;
+  --accent: #0e7c86;
+  --accent-soft: #e2f3f4;
+  --paper: #ffffff;
+  --paper-ink: #1a2233;
+  --guide: #cfe7e9;
+  --danger: #c2410c;
+  --success: #22c55e;
+  --shadow: 0 1px 2px rgba(20, 30, 50, 0.06), 0 8px 24px rgba(20, 30, 50, 0.08);
+
+  --topbar-h: 36px;
+  --toolbar-h: 36px;
+  --sidebar-w: 250px;
+  --chat-w: 280px;
+  --gap: 12px;
+
+  --font-ui: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-paper: 'Noto Serif', 'Noto Serif Telugu', serif;
+  --font-mono: ui-monospace, Consolas, monospace;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #10151d;
+    --panel: #181f2a;
+    --panel-2: #1f2733;
+    --line: #2a3342;
+    --ink: #e8edf5;
+    --muted: #93a0b4;
+    --accent: #3fb6c0;
+    --accent-soft: #16333a;
+    --paper: #f7f8fa;
+    --guide: #bfe0e3;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #10151d;
+  --panel: #181f2a;
+  --panel-2: #1f2733;
+  --line: #2a3342;
+  --ink: #e8edf5;
+  --muted: #93a0b4;
+  --accent: #3fb6c0;
+  --accent-soft: #16333a;
+  --paper: #f7f8fa;
+  --guide: #bfe0e3;
+  color-scheme: dark;
+}
+
+@media (max-width: 1180px) {
+  :root {
+    --sidebar-w: 220px;
+    --chat-w: 260px;
+  }
+}

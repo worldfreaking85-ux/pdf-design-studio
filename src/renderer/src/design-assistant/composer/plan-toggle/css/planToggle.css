@@ -1,0 +1,5 @@
+.plan-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

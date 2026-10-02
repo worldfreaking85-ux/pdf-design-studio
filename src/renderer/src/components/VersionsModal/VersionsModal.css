@@ -1,0 +1,48 @@
+.ver-new {
+  display: flex;
+  gap: 8px;
+}
+.ver-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--ink);
+  font: inherit;
+}
+.ver-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.ver-empty {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ver-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.ver-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.ver-list b {
+  display: block;
+  font-size: 13px;
+}
+.ver-list small {
+  color: var(--muted);
+  font-size: 11px;
+}

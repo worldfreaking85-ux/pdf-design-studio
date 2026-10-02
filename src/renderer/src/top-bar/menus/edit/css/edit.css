@@ -1,0 +1,10 @@
+/* Styles for Edit menu operations and shortcut hints */
+.edit-menu-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.edit-shortcut-tag {
+  color: var(--muted);
+  font-size: 11px;
+}

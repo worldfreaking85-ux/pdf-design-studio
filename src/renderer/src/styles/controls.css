@@ -1,0 +1,63 @@
+/* Shared buttons and form controls used across components. */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  flex: none;
+}
+.btn:hover {
+  background: var(--panel-2);
+}
+.btn.primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn.primary:hover {
+  filter: brightness(1.08);
+}
+.btn.danger {
+  color: var(--danger);
+}
+.btn.border {
+  border: 1px solid var(--line);
+}
+
+.ib {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--ink);
+}
+.ib:hover {
+  background: var(--line);
+}
+.ib.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ib.muted {
+  color: var(--muted);
+}
+.ib.muted:hover {
+  color: var(--ink);
+}
+
+.sel {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+}
+.sel.sm {
+  width: 70px;
+}

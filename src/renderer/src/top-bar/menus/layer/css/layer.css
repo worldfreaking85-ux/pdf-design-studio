@@ -1,0 +1,10 @@
+/* Styles for Layer menu and item positioning */
+.layer-menu-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.layer-shortcut-badge {
+  font-size: 11px;
+  color: var(--muted);
+}

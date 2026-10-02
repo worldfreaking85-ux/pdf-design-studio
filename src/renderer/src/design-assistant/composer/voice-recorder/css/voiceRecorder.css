@@ -1,0 +1,31 @@
+.voice-recorder-btn {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--fg-muted, #5f6368);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.voice-recorder-btn:hover:not(:disabled) {
+  background: var(--bg-hover, rgba(0, 0, 0, 0.05));
+  color: var(--fg);
+}
+
+.voice-recorder-btn.mic-on {
+  background: var(--danger-bg, #fce8e6);
+  color: var(--danger, #d93025);
+  border-color: var(--danger, #d93025);
+  animation: pulse-mic 1.5s infinite;
+}
+
+@keyframes pulse-mic {
+  0% { box-shadow: 0 0 0 0 rgba(217, 48, 37, 0.4); }
+  70% { box-shadow: 0 0 0 6px rgba(217, 48, 37, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(217, 48, 37, 0); }
+}

@@ -1,0 +1,40 @@
+.news-ai-action-bar {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-panel, #f8f9fa);
+}
+
+.news-ai-action-btn {
+  width: 100%;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent, #1a73e8);
+  border: 1px solid var(--accent, #1a73e8);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.news-ai-action-btn:hover:not(:disabled) {
+  opacity: 0.92;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.news-ai-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: var(--bg-control, #dadce0);
+  border-color: var(--border);
+  color: var(--fg-muted, #70757a);
+}
+
+.news-ai-action-btn.completed {
+  background: var(--success, #1e8e3e);
+  border-color: var(--success, #1e8e3e);
+}

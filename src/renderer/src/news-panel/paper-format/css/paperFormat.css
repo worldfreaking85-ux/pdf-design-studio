@@ -1,0 +1,24 @@
+.paper-format-btn {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg-muted, #5f6368);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.paper-format-btn:hover,
+.paper-format-btn.on {
+  background: var(--bg-hover, rgba(0, 0, 0, 0.05));
+  color: var(--fg);
+  border-color: var(--border);
+}
+
+.paper-format-dropdown {
+  min-width: 240px;
+}

@@ -1,0 +1,9 @@
+# PaddleOCR helper — its own Python 3.13 environment (PaddlePaddle has no Python 3.14 build yet).
+# Run inside the backend folder:
+#   py install 3.13
+#   py -V:3.13 -m venv .venv-ocr
+#   .venv-ocr\Scripts\python -m pip install paddlepaddle==3.2.2 -i https://www.paddlepaddle.org.cn/packages/stable/cpu/
+#   .venv-ocr\Scripts\python -m pip install -r ocr_worker/requirements.txt
+# PaddlePaddle 3.3 and newer fail on CPU with these models (oneDNN error, or a crash with it turned off).
+# The models (~250 MB) download to %USERPROFILE%\.paddlex on the first page.
+paddleocr[doc-parser]==3.7.0

@@ -1,0 +1,92 @@
+.app {
+  display: grid;
+  grid-template-rows: var(--topbar-h) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--chat-w);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.app.preview .workspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.center {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Left news panel and right AI chat. */
+.side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+  z-index: 15;
+}
+.chat-panel {
+  border-left: 1px solid var(--line);
+}
+
+/* Print / PDF: only the pages, at full size, one per sheet. @page size is set by Canvas. */
+@media print {
+  html,
+  body,
+  #root,
+  .app,
+  .workspace,
+  .center,
+  .canvas-wrap,
+  .canvas {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: none !important;
+  }
+  .topbar,
+  .toolbar,
+  .side,
+  .toast,
+  .bs-backdrop,
+  .page-label,
+  .guides,
+  .snap-line,
+  .marquee,
+  .handle,
+  .lock-badge {
+    display: none !important;
+  }
+  .pages {
+    display: block !important;
+    width: auto !important;
+  }
+  .page-col {
+    display: block !important;
+    break-after: page;
+  }
+  .page-col:last-child {
+    break-after: auto;
+  }
+  .page-frame {
+    width: auto !important;
+    height: auto !important;
+  }
+  .page {
+    transform: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+  .block {
+    outline: none !important;
+  }
+}

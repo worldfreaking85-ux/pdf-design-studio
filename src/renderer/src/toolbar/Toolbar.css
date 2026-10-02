@@ -1,0 +1,111 @@
+.toolbar {
+  min-width: 0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  z-index: 20;
+}
+
+/* overflow stays visible so dropdowns are not clipped; the row wraps on narrow windows instead. */
+.trow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--toolbar-h);
+  padding: 2px 8px;
+}
+
+.grp {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 3px;
+  height: 32px;
+  flex: none;
+}
+.grp + .grp {
+  border-left: 1px solid var(--line);
+  padding-left: 5px;
+  margin-left: 2px;
+}
+.spacer + .grp {
+  border-left: 0;
+}
+
+.toolbar .ib {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+.toolbar .icon {
+  width: 16px;
+  height: 16px;
+}
+.toolbar .btn {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.toolbar .ib:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+}
+.ib.wide {
+  width: auto;
+  padding: 0 4px;
+  display: inline-flex;
+  gap: 1px;
+}
+.toolbar .ib.wide {
+  width: auto;
+}
+.toolbar .ib.wide .icon + .icon {
+  width: 11px;
+  height: 11px;
+}
+
+.toolbar .sel {
+  height: 26px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.zoom-sel {
+  width: 68px;
+  padding: 0 4px;
+  text-align: center;
+}
+
+.font-sel,
+.size-sel {
+  padding: 0 4px;
+  margin-right: 2px;
+}
+.font-sel {
+  width: 120px;
+}
+.size-sel {
+  width: 54px;
+}
+.font-sel:disabled,
+.size-sel:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.spacer {
+  flex: 1;
+  min-width: 8px;
+}
+
+/* Keeps the toolbar on one row down to the 1100 px minimum window width. */
+@media (max-width: 1400px) {
+  .toolbar .btn {
+    padding: 5px 7px;
+  }
+  .toolbar .btn span {
+    display: none;
+  }
+  .font-sel {
+    width: 104px;
+  }
+}

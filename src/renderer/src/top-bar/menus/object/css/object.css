@@ -1,0 +1,11 @@
+/* Styles for Object menu, grouping, z-order and arrange */
+.object-menu-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.object-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

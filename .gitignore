@@ -1,0 +1,14 @@
+node_modules/
+out/
+release/
+*.log
+.DS_Store
+
+# Example newspapers are large and may be copyrighted; the folder layout stays in git
+references/**/*.pdf
+references/**/*.jpg
+references/**/*.jpeg
+references/**/*.png
+references/**/*.webp
+references/**/*.tif
+references/**/*.tiff

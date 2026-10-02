@@ -1,0 +1,10 @@
+/* Styles for Page operations, navigation & setup */
+.page-menu-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.page-indicator-badge {
+  font-size: 11px;
+  color: var(--muted);
+}

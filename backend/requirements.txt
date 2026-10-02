@@ -1,0 +1,21 @@
+fastapi>=0.115
+uvicorn[standard]>=0.32
+httpx[http2]>=0.28
+pydantic-settings>=2.6
+email-validator>=2.0
+orjson>=3.10
+sqlalchemy[asyncio]>=2.0.36
+aiosqlite>=0.20
+asyncpg>=0.30
+cryptography>=43
+python-multipart>=0.0.12
+pillow>=11
+numpy>=2.1
+opencv-python-headless>=4.10,<5  # 5.x dropped the built-in face detector used for photo cropping
+
+# Learning from references/ and guide/
+scikit-learn>=1.7
+joblib>=1.4
+pymupdf>=1.25
+
+# Layout detection (phase 3): pip install doclayout-yolo, then set ND_LAYOUT_WEIGHTS

@@ -1,0 +1,137 @@
+.designed {
+  display: flex;
+  flex-direction: column;
+}
+
+.designed-ai-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 6px;
+}
+.designed-ai {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.designed-ai .icon {
+  flex: none;
+  color: var(--success);
+}
+.designed-ai b {
+  color: var(--accent);
+  white-space: pre;
+}
+.designed-reset {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.designed-reset:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ---------- Cards ---------- */
+.designed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0 10px 10px;
+  list-style: none;
+}
+.story-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+.story-card.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.story-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.story-num {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+}
+.story-page {
+  color: var(--muted);
+  font-weight: 700;
+}
+.story-status {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+}
+.story-status.edited {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.story-edit {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  border-radius: 7px;
+  background: var(--accent);
+  color: #fff;
+}
+.story-status + .story-edit {
+  margin-left: 0;
+}
+.story-edit:hover {
+  filter: brightness(1.08);
+}
+
+.story-headline {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font: 600 12px/1.35 var(--font-paper);
+}
+
+.story-category {
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+}

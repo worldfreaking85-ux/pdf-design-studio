@@ -1,0 +1,180 @@
+.psec {
+  border-bottom: 1px solid var(--line);
+}
+.psec > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 4px;
+}
+.psec h4 {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.psec-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 12px 12px;
+}
+
+.frow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.frow > .nf,
+.frow > .sf {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.frow .ib {
+  width: 30px;
+  height: 30px;
+}
+
+/* Number field */
+.nf,
+.sf,
+.sl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-2);
+  font-size: 12px;
+}
+.nf:focus-within,
+.sf:focus-within {
+  border-color: var(--accent);
+  background: var(--panel);
+}
+.nf > span,
+.sf > span,
+.sl > span {
+  flex: none;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 11px;
+}
+.nf input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 12px var(--font-ui);
+  text-align: right;
+}
+.nf input:disabled {
+  opacity: 0.5;
+}
+.nf em,
+.sl em {
+  flex: none;
+  color: var(--muted);
+  font-style: normal;
+  font-size: 11px;
+}
+
+/* Select */
+.sf select {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 12px var(--font-ui);
+}
+.sf input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 12px var(--font-ui);
+}
+.sf select option,
+.sf select optgroup {
+  background: var(--panel);
+  color: var(--ink);
+}
+.sf.wide {
+  width: 100%;
+}
+
+/* Colour */
+.cf {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.cf-swatch {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.cf-swatch.none {
+  background: linear-gradient(to top right, transparent 46%, var(--danger) 47%, var(--danger) 53%, transparent 54%), var(--panel);
+}
+.cf-swatch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.cf-clear {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: var(--muted);
+  line-height: 18px;
+}
+.cf-clear:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+
+/* Toggle */
+.tg {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tg input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+}
+
+/* Slider */
+.sl input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.sl em {
+  min-width: 36px;
+  text-align: right;
+}

@@ -1,0 +1,68 @@
+.submit-actions-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.submit-actions-right {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.submit-btn-danger {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff;
+  background: var(--danger, #d93025);
+  border: 1px solid var(--danger, #d93025);
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.submit-btn-danger:hover {
+  opacity: 0.9;
+}
+
+.submit-btn-cancel {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.submit-btn-cancel:hover {
+  background: var(--bg-hover, rgba(0, 0, 0, 0.05));
+}
+
+.submit-btn-primary {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent, #1a73e8);
+  border: 1px solid var(--accent, #1a73e8);
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.submit-btn-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.submit-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -1,0 +1,73 @@
+{
+  "name": "newsdesk",
+  "productName": "NewsDesk",
+  "version": "1.0.0",
+  "description": "NewsDesk e-paper design tool (desktop)",
+  "private": true,
+  "main": "./out/main/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "npm run typecheck && electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc -b",
+    "dist": "npm run build && electron-builder --win"
+  },
+  "build": {
+    "appId": "in.newsdesk.editor",
+    "productName": "NewsDesk",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*"
+    ],
+    "asarUnpack": [
+      "node_modules/onnxruntime-node/**",
+      "node_modules/sharp/**",
+      "node_modules/@img/**"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "dependencies": {
+    "@fontsource/anek-telugu": "^5.3.0",
+    "@fontsource/baloo-tammudu-2": "^5.3.0",
+    "@fontsource/dhurjati": "^5.3.0",
+    "@fontsource/gurajada": "^5.3.0",
+    "@fontsource/hind-guntur": "^5.3.0",
+    "@fontsource/mallanna": "^5.3.0",
+    "@fontsource/mandali": "^5.3.0",
+    "@fontsource/manrope": "^5.3.0",
+    "@fontsource/noto-sans-telugu": "^5.3.0",
+    "@fontsource/noto-serif": "^5.3.0",
+    "@fontsource/noto-serif-telugu": "^5.3.0",
+    "@fontsource/ntr": "^5.3.0",
+    "@fontsource/ramabhadra": "^5.3.0",
+    "@fontsource/sirivennela": "^5.3.0",
+    "@fontsource/sree-krushnadevaraya": "^5.3.0",
+    "@fontsource/suranna": "^5.3.0",
+    "@fontsource/tenali-ramakrishna": "^5.3.0",
+    "@fontsource/timmana": "^5.3.0",
+    "@huggingface/transformers": "^4.3.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "zustand": "^5.0.15"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.3",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "electron": "^44.5.1",
+    "electron-builder": "^26.15.3",
+    "electron-vite": "^5.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^7.3.6"
+  }
+}

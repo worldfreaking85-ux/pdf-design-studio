@@ -1,0 +1,96 @@
+/* Layers panel list, layer item & item tree styling */
+.layers-hint {
+  padding: 10px 12px 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.layer-list {
+  list-style: none;
+  padding: 4px 8px 8px;
+}
+.layer {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  margin-bottom: 4px;
+}
+.layer.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px 3px 3px;
+  cursor: pointer;
+}
+.layer-row .ib {
+  width: 28px;
+  height: 28px;
+}
+.layer-row .ib .icon {
+  width: 16px;
+  height: 16px;
+}
+.layer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+}
+.layer-name-input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  background: var(--panel);
+  color: var(--ink);
+  font: 700 12px var(--font-ui);
+  outline: none;
+}
+.layer-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 18px;
+}
+.layer-objects {
+  list-style: none;
+  padding: 0 6px 6px 30px;
+}
+.layer-obj {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 5px;
+  font-size: 12px;
+  text-align: left;
+  color: var(--muted);
+}
+.layer-obj span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layer-obj:hover {
+  background: var(--panel-2);
+  color: var(--ink);
+}
+.layer-obj.on {
+  background: var(--accent);
+  color: #fff;
+}

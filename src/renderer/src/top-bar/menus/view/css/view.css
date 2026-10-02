@@ -1,0 +1,10 @@
+/* Styles for View menu, zoom levels, grid & guide switches */
+.view-menu-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.view-zoom-tag {
+  color: var(--muted);
+  font-size: 11px;
+}

@@ -1,0 +1,23 @@
+export * as FileModule from './file'
+export * as EditModule from './edit'
+export * as InsertModule from './insert'
+export * as ObjectModule from './object'
+export * as TextModule from './text'
+export * as PageModule from './page'
+export * as LayerModule from './layer'
+export * as ViewModule from './view'
+export * as PropertiesModule from './properties'
+export * as LayersModule from './layers'
+
+// Direct exports
+export * from './file'
+export * from './edit'
+export * from './insert'
+export * from './object'
+export * from './text'
+export * from './page'
+export * from './layer'
+export * from './view'
+export * from './properties'
+export * from './layers'
+

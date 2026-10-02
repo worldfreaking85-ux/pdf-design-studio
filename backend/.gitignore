@@ -1,0 +1,11 @@
+.env
+.venv/
+.venv-ocr/
+__pycache__/
+*.pyc
+*.db
+*.db-journal
+weights/
+ocr_worker.log
+server.log
+learned/

@@ -1,0 +1,15 @@
+.prompt-textarea {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--fg);
+  resize: none;
+  font-family: inherit;
+}
+
+.prompt-textarea:focus {
+  outline: none;
+}

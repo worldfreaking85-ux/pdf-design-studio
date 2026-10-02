@@ -1,0 +1,298 @@
+.canvas-wrap {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Padding is mirrored by PAD_X / PAD_Y in editor/viewport.ts. */
+.canvas {
+  height: 100%;
+  overflow: auto;
+  padding: 24px 24px 56px;
+  scrollbar-width: thin;
+  /* Prevents browser text selection (and its auto-scroll) during canvas drags. */
+  user-select: none;
+}
+.canvas.is-panning,
+.canvas.is-panning * {
+  cursor: grab !important;
+}
+.canvas.is-grabbing,
+.canvas.is-grabbing * {
+  cursor: grabbing !important;
+}
+
+.pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  width: max-content;
+  min-width: 100%;
+}
+
+.page-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.page-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.page-col.current .page-label {
+  color: var(--accent);
+}
+
+/* The frame reserves the zoomed footprint; the page itself is scaled with a transform. */
+.page-frame {
+  flex: none;
+}
+.page {
+  position: relative;
+  background: var(--paper);
+  color: var(--paper-ink);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  transform-origin: 0 0;
+  contain: layout paint;
+}
+.page-col.current .page {
+  outline: 2px solid var(--accent-soft);
+}
+.is-preview .page {
+  outline: none !important;
+}
+.page.drop {
+  outline: 3px dashed var(--accent) !important;
+  outline-offset: -12px;
+}
+
+/* ---------- Guides ---------- */
+.guides,
+.grid-guide {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.grid-guide {
+  background-image:
+    linear-gradient(to right, rgba(14, 124, 134, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(14, 124, 134, 0.12) 1px, transparent 1px);
+}
+.margin-guide {
+  position: absolute;
+  border: 1px solid rgba(214, 51, 132, 0.55);
+}
+.col-guide {
+  position: absolute;
+  background: rgba(14, 124, 134, 0.05);
+  border-left: 1px solid rgba(14, 124, 134, 0.35);
+  border-right: 1px solid rgba(14, 124, 134, 0.35);
+}
+
+.folio {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font: 700 14px var(--font-paper);
+  color: var(--paper-ink);
+  pointer-events: none;
+}
+
+.page-footer {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--paper-ink);
+  font: 600 12px/1.3 var(--font-paper);
+  color: var(--paper-ink);
+  pointer-events: none;
+}
+.page-footer b {
+  font-size: 13px;
+}
+.page-footer span + b::before {
+  content: '|';
+  margin-right: 10px;
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.snap-line {
+  position: absolute;
+  display: none;
+  background: #e5007e;
+  pointer-events: none;
+  z-index: 50;
+}
+.snap-line.v {
+  top: 0;
+  bottom: 0;
+  width: calc(1px * var(--handle-scale, 1));
+}
+.snap-line.h {
+  left: 0;
+  right: 0;
+  height: calc(1px * var(--handle-scale, 1));
+}
+.marquee {
+  position: absolute;
+  display: none;
+  border: calc(1px * var(--handle-scale, 1)) solid var(--accent);
+  background: rgba(14, 124, 134, 0.08);
+  pointer-events: none;
+  z-index: 60;
+}
+
+/* ---------- Blocks ---------- */
+.block {
+  --line-w: calc(1.5px * var(--handle-scale, 1));
+  position: absolute;
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+  outline: var(--line-w) solid transparent;
+}
+.canvas:not(.is-preview) .block:hover {
+  outline-color: rgba(14, 124, 134, 0.45);
+}
+.block.shape.is-panel {
+  z-index: 0;
+}
+.block.shape {
+  z-index: 1;
+}
+.block.image {
+  z-index: 2;
+}
+.block.text {
+  z-index: 3;
+}
+.block.is-selected {
+  outline-color: var(--accent);
+  z-index: 20;
+}
+.block.is-locked {
+  cursor: default;
+}
+.block.is-editing {
+  cursor: text;
+  outline: var(--line-w) dashed var(--accent);
+  z-index: 30;
+}
+
+.txt-wrap {
+  display: flex;
+  flex-direction: column;
+}
+.txt-wrap.fixed {
+  height: 100%;
+  overflow: hidden;
+}
+.txt {
+  flex: none;
+  min-height: 1em;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  text-justify: inter-word;
+  hyphens: none !important;
+  font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
+}
+.txt.is-editing {
+  user-select: text;
+  cursor: text;
+}
+.txt p {
+  break-inside: auto;
+}
+.txt p:last-child {
+  margin-bottom: 0 !important;
+}
+.txt mark {
+  color: inherit;
+}
+.txt.drop-cap > p:first-child::first-letter {
+  initial-letter: 3;
+  font-weight: 700;
+  margin-right: 0.12em;
+}
+
+.img-frame {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.img-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.img-missing {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  background: #eef1f4;
+  color: #8a94a6;
+  font: 600 12px var(--font-ui);
+}
+
+.shape-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* ---------- Handles ---------- */
+.handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  background: #fff;
+  border: 1.5px solid var(--accent);
+  border-radius: 2px;
+  z-index: 2;
+  /* Counter the page zoom so handles stay the same size on screen. */
+  transform: scale(var(--handle-scale, 1));
+}
+.h-nw { left: 0; top: 0; cursor: nwse-resize; }
+.h-n { left: 50%; top: 0; cursor: ns-resize; }
+.h-ne { left: 100%; top: 0; cursor: nesw-resize; }
+.h-e { left: 100%; top: 50%; cursor: ew-resize; }
+.h-se { left: 100%; top: 100%; cursor: nwse-resize; }
+.h-s { left: 50%; top: 100%; cursor: ns-resize; }
+.h-sw { left: 0; top: 100%; cursor: nesw-resize; }
+.h-w { left: 0; top: 50%; cursor: ew-resize; }
+.h-rotate {
+  left: 50%;
+  top: calc(-24px * var(--handle-scale, 1));
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: grab;
+}
+.lock-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  background: var(--accent);
+  color: #fff;
+  transform: scale(var(--handle-scale, 1));
+  transform-origin: top right;
+}

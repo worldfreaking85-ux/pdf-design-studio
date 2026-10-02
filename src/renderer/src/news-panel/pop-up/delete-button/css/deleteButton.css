@@ -1,0 +1,16 @@
+.modal-delete-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff;
+  background: var(--danger, #d93025);
+  border: 1px solid var(--danger, #d93025);
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.modal-delete-btn:hover {
+  opacity: 0.9;
+}
