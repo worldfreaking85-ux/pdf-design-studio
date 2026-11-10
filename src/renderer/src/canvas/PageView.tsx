@@ -1,9 +1,9 @@
 import { memo, useMemo, useState, type CSSProperties, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { insertImageFile, NEWS_DRAG_TYPE, placeNews } from '@/editor/actions'
-import { startMarquee } from '@/editor/gestures'
+import { startDrawElement, startMarquee } from '@/editor/gestures'
 import type { Page } from '@/editor/model/types'
 import { useDocument } from '@/store/documentStore'
-import { useView } from '@/store/viewStore'
+import { useView, isDrawTool } from '@/store/viewStore'
 import { BlockView } from './BlockView'
 import { Guides } from './Guides'
 
@@ -41,9 +41,23 @@ export const PageView = memo(function PageView({ page, index, active }: Props) {
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
     const view = useView.getState()
-    if (e.button !== 0 || view.tool !== 'select' || view.spacePan) return
+    if (e.button !== 0 || view.spacePan) return
+    if (isDrawTool(view.tool)) {
+      if (view.activePageId !== page.id) view.set({ activePageId: page.id })
+      startDrawElement(e, page.id, view.tool)
+      return
+    }
+    if (view.tool !== 'select') return
     if (view.activePageId !== page.id) view.set({ activePageId: page.id })
     startMarquee(e, page.id)
+  }
+
+  const onDoubleClick = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    const view = useView.getState()
+    if (isDrawTool(view.tool)) {
+      if (view.activePageId !== page.id) view.set({ activePageId: page.id })
+      startDrawElement(e, page.id, view.tool)
+    }
   }
 
   const pagePoint = (e: DragEvent<HTMLDivElement>) => {
@@ -64,8 +78,14 @@ export const PageView = memo(function PageView({ page, index, active }: Props) {
       return
     }
     useView.getState().set({ activePageId: page.id })
+    const p = pagePoint(e)
+    const targetBlock = [...page.blocks].reverse().find(
+      (b) => !b.locked && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h
+    )
     for (const file of Array.from(e.dataTransfer.files)) {
-      if (file.type.startsWith('image/')) void insertImageFile(file)
+      if (file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(file.name)) {
+        void insertImageFile(file, p, targetBlock?.id)
+      }
     }
   }
 
@@ -87,6 +107,7 @@ export const PageView = memo(function PageView({ page, index, active }: Props) {
             } as CSSProperties
           }
           onPointerDown={onPointerDown}
+          onDoubleClick={onDoubleClick}
           onDragOver={(e) => {
             if (!accepts(e)) return
             e.preventDefault()

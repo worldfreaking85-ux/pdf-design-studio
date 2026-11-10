@@ -14,55 +14,65 @@
 .submit-btn-danger {
   height: 36px;
   padding: 0 14px;
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 13px;
   font-weight: 500;
   color: #fff;
-  background: var(--danger, #d93025);
-  border: 1px solid var(--danger, #d93025);
+  background: var(--danger, #ef4444);
+  border: 1px solid var(--danger, #ef4444);
   cursor: pointer;
-  transition: opacity 0.15s ease;
+  transition: all 0.15s ease;
 }
 
 .submit-btn-danger:hover {
-  opacity: 0.9;
+  background: #dc2626;
+  transform: translateY(-1px);
 }
 
 .submit-btn-cancel {
   height: 36px;
   padding: 0 16px;
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 13px;
   font-weight: 500;
-  color: var(--fg);
+  color: var(--ink-muted, #64748b);
   background: transparent;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line, #cbd5e1);
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: all 0.15s ease;
 }
 
 .submit-btn-cancel:hover {
-  background: var(--bg-hover, rgba(0, 0, 0, 0.05));
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--ink, #0f172a);
 }
 
 .submit-btn-primary {
   height: 36px;
-  padding: 0 18px;
-  border-radius: 6px;
+  padding: 0 20px;
+  border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
   color: #fff;
-  background: var(--accent, #1a73e8);
-  border: 1px solid var(--accent, #1a73e8);
+  background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+  border: none;
+  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.28);
   cursor: pointer;
-  transition: opacity 0.15s ease;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .submit-btn-primary:hover:not(:disabled) {
-  opacity: 0.9;
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.38);
+  transform: translateY(-1px);
+}
+
+.submit-btn-primary:active:not(:disabled) {
+  transform: translateY(0);
 }
 
 .submit-btn-primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+  box-shadow: none;
 }

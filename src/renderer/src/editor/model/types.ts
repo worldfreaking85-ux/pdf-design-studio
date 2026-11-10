@@ -134,7 +134,7 @@ export interface ImageBlock extends BlockBase {
   shape?: ImageShape
 }
 
-export type ImageShape = 'rectangle' | 'rounded' | 'circle'
+export type ImageShape = 'rectangle' | 'rounded' | 'circle' | 'oval' | 'arch' | 'pill' | 'hexagon'
 
 export interface ShapeBlock extends BlockBase {
   type: 'shape'
@@ -160,6 +160,10 @@ export interface NewsItem {
   text: string
   /** Asset ids. */
   images: string[]
+  /** Optional custom title / headline provided by user. */
+  headline?: string
+  /** Optional custom subtitle / deck provided by user. */
+  deck?: string
 }
 
 /** Everything that is undoable and saved to the edition file. */

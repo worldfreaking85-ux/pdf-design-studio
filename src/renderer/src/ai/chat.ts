@@ -17,22 +17,13 @@ import { buildNewsReport } from './newsReport'
 import { serverModel, streamChat, useModels } from './server'
 import { AI_REPLY_DELAY_MS, generateLayout, planSteps } from './templates'
 import type { AgentMode, Attachment } from './types'
-import { estimateTokens, outOfTokens, PLANS, resetDate, tokenLimit, useUsage } from './usage'
+import { estimateTokens, PLANS, useUsage } from './usage'
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
-/** False (and explains why in the chat) when this month's tokens are used up. */
+/** Always returns true when user brings their own API keys. */
 export function hasTokens(): boolean {
-  if (!outOfTokens()) return true
-  const plan = PLANS[useUsage.getState().plan].label
-  useChat
-    .getState()
-    .push({
-      role: 'ai',
-      kind: 'text',
-      text: `You’ve used all ${tokenLimit().toLocaleString()} tokens of your ${plan} plan this month. Open the Plan menu to upgrade, or wait until ${resetDate()}.`
-    })
-  return false
+  return true
 }
 
 /** Demo layout: a headline and a story frame on the current page. Returns the page number. */

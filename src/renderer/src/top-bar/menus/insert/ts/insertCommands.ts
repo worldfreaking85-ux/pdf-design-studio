@@ -46,12 +46,13 @@ export function registerInsertCommands(): void {
     id: `insert.${role}`,
     label: TEXT_PRESETS[role].label,
     icon: TEXT_ICONS[role],
-    keys: role === 'textbox' ? 'T' : undefined,
+    keys: role === 'textbox' ? 'T' : role === 'headline' ? 'H' : role === 'body' ? 'P' : undefined,
     run: () => {
       const made = makeText(role, setup(), base())
       const block = role === 'section' ? { ...made, style: { ...made.style, color: sectionColor() } } : made
-      insertBlocks([{ ...block, ...placement(block.w, block.h) }])
-      useView.getState().set({ tool: 'select' })
+      const placed = { ...block, ...placement(block.w, block.h) }
+      insertBlocks([placed])
+      useView.getState().set({ tool: 'select', editingId: placed.id })
     }
   }))
 

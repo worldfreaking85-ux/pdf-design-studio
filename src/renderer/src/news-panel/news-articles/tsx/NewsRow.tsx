@@ -32,7 +32,7 @@ export const NewsRow = memo(function NewsRow({ item, index }: NewsRowProps) {
           {cover ? <img src={cover} alt="" draggable={false} decoding="async" /> : <Icon name="paragraph" />}
         </span>
         <span className="news-info">
-          <b>News {item.n}</b>
+          <b>{item.headline || `News ${item.n}`}</b>
           <span className="news-snippet">{item.text.trim() || 'No text'}</span>
         </span>
         {item.images.length > 0 && (

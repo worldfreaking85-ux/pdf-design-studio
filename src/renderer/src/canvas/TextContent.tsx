@@ -1,10 +1,11 @@
-import { memo, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { updateBlocks } from '@/editor/model/docOps'
 import type { TextBlock } from '@/editor/model/types'
 import { shownText } from '@/editor/hyphenate'
 import { paragraphCss, runInCss, textCss } from '@/editor/textStyle'
 import { useDocument } from '@/store/documentStore'
 import { useView } from '@/store/viewStore'
+import { useArticleReader, resolveArticleData } from '@/store/articleReaderStore'
 
 const VALIGN = { top: 'flex-start', middle: 'center', bottom: 'flex-end' } as const
 const BULLET = /^[■●▶►▪•]\s?/
@@ -18,10 +19,31 @@ interface Props {
 /** Read view renders paragraphs; edit view is a plain-text contentEditable remounted via `key`. */
 export const TextContent = memo(function TextContent({ block, pageId, editing }: Props) {
   const ref = useRef<HTMLDivElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [isOverflowing, setIsOverflowing] = useState(false)
   const doneRef = useRef(true)
   const s = block.style
   const fixed = !block.autoHeight
   const css = textCss(s, fixed)
+
+  useLayoutEffect(() => {
+    if (editing || !fixed) {
+      setIsOverflowing(false)
+      return
+    }
+    const container = containerRef.current
+    if (!container) return
+
+    const checkOverflow = () => {
+      const hasOverflow = container.scrollHeight > container.clientHeight + 4
+      setIsOverflowing(hasOverflow)
+    }
+
+    checkOverflow()
+    const ro = new ResizeObserver(checkOverflow)
+    ro.observe(container)
+    return () => ro.disconnect()
+  }, [editing, fixed, block.text, block.w, block.h, block.style])
 
   useEffect(() => {
     const el = ref.current
@@ -54,6 +76,16 @@ export const TextContent = memo(function TextContent({ block, pageId, editing }:
     background: s.fill ?? undefined
   }
 
+  const isParagraph = block.role === 'body'
+  const rowHeightEm = s.lineHeight ?? 1.6
+  const ruledStyle: CSSProperties = isParagraph
+    ? {
+        backgroundImage: `repeating-linear-gradient(to bottom, transparent 0px, transparent calc(${rowHeightEm}em - 1px), rgba(100, 116, 139, 0.25) calc(${rowHeightEm}em - 1px), rgba(100, 116, 139, 0.25) ${rowHeightEm}em)`,
+        backgroundSize: `100% ${rowHeightEm}em`,
+        backgroundOrigin: 'content-box'
+      }
+    : {}
+
   if (editing) {
     return (
       <div className={`txt-wrap${fixed ? ' fixed' : ''}`} style={wrapStyle}>
@@ -61,12 +93,17 @@ export const TextContent = memo(function TextContent({ block, pageId, editing }:
           key="edit"
           ref={ref}
           className="txt is-editing"
-          style={css}
+          style={{ ...css, ...ruledStyle }}
           contentEditable="plaintext-only"
           suppressContentEditableWarning
           spellCheck={false}
           onBlur={finish}
           onPointerDown={(e) => e.stopPropagation()}
+          onPaste={(e) => {
+            e.preventDefault()
+            const text = e.clipboardData.getData('text/plain').replace(/[ \t]+/g, ' ')
+            document.execCommand('insertText', false, text)
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               e.preventDefault()
@@ -81,8 +118,6 @@ export const TextContent = memo(function TextContent({ block, pageId, editing }:
     )
   }
 
-  const pStyle = paragraphCss(s)
-  const firstStyle = paragraphCss(s, true)
   const lineContent = (line: string, first: boolean): ReactNode => {
     const n = first ? Math.min(s.runIn ?? 0, line.length) : 0
     const rest = shownText(line.slice(n), s).text
@@ -95,11 +130,15 @@ export const TextContent = memo(function TextContent({ block, pageId, editing }:
       </>
     )
   }
+  const overlayBg = s.fill
+    ? `linear-gradient(to bottom, transparent 0%, ${s.fill} 80%)`
+    : undefined
+
   return (
-    <div className={`txt-wrap${fixed ? ' fixed' : ''}`} style={wrapStyle}>
-      <div key="view" className={`txt${s.dropCap ? ' drop-cap' : ''}`} style={css}>
+    <div ref={containerRef} className={`txt-wrap${fixed ? ' fixed' : ''}`} style={wrapStyle}>
+      <div key="view" className={`txt${s.dropCap ? ' drop-cap' : ''}`} style={{ ...css, ...ruledStyle }}>
         {block.text.split('\n').map((line, i) => (
-          <p key={i} style={i === 0 ? firstStyle : pStyle}>
+          <p key={i} style={paragraphCss(s, i === 0, line)}>
             {s.highlight && line ? (
               <mark style={{ backgroundColor: s.highlight }}>{lineContent(line, i === 0)}</mark>
             ) : line ? (
@@ -110,6 +149,25 @@ export const TextContent = memo(function TextContent({ block, pageId, editing }:
           </p>
         ))}
       </div>
+      {fixed && isOverflowing && !editing && (
+        <div className="txt-read-more-overlay" style={overlayBg ? { background: overlayBg } : undefined}>
+          <button
+            type="button"
+            className="read-more-btn"
+            title="పూర్తి వార్తా కథనం చదవండి / Click to Read Full Article"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation()
+              const doc = useDocument.getState().doc
+              const article = resolveArticleData(doc, pageId, block)
+              useArticleReader.getState().openArticle(article)
+            }}
+          >
+            <span className="rm-icon">📖</span>
+            <span className="rm-label">మరిన్ని వివరాలు... / Read More ↗</span>
+          </button>
+        </div>
+      )}
     </div>
   )
 })

@@ -1,7 +1,6 @@
-/** Editor operations shared by commands, panels and the canvas. */
 import { cloneBlocks, expandGroups, findPage, updateBlocks, addBlocks } from '@/editor/model/docOps'
 import { columnSpan, makeImage, makeText } from '@/editor/model/defaults'
-import type { Block, ImageBlock, ShapeBlock, TextBlock, TextStyle } from '@/editor/model/types'
+import type { Block, ImageBlock, ImageShape, ShapeBlock, ShapeKind, TextBlock, TextStyle } from '@/editor/model/types'
 import { activeLayerId, activePageId, getSelection } from '@/editor/state'
 import { visibleCenter } from '@/editor/viewport'
 import { uid } from '@/lib/ids'
@@ -121,17 +120,155 @@ export function placeNews(pageId: string, newsId: string, x: number, y: number):
   return true
 }
 
-export async function insertImageFile(file: File): Promise<void> {
+function ensureImageFile(file: File): File {
+  if (file.type && file.type.startsWith('image/')) return file
+  const ext = file.name.split('.').pop()?.toLowerCase()
+  const mimeMap: Record<string, string> = {
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    svg: 'image/svg+xml',
+    bmp: 'image/bmp',
+    avif: 'image/avif'
+  }
+  const mime = ext ? mimeMap[ext] : undefined
+  if (mime) {
+    return new File([file], file.name, { type: mime })
+  }
+  return file
+}
+
+export function mapShapeKindToImageShape(kind: ShapeKind): ImageShape {
+  switch (kind) {
+    case 'ellipse':
+      return 'circle'
+    case 'rounded':
+      return 'rounded'
+    case 'polygon':
+      return 'hexagon'
+    case 'rect':
+    case 'line':
+    case 'arrow':
+    case 'divider':
+    default:
+      return 'rectangle'
+  }
+}
+
+/**
+ * Fills a ShapeBlock (e.g. circle, rounded rectangle, polygon) with an image,
+ * converting it into an ImageBlock that fits the exact shape geometry and position.
+ */
+export function fillShapeWithImage(
+  shape: ShapeBlock,
+  assetId: string,
+  naturalW: number,
+  naturalH: number,
+  pageId = activePageId()
+): void {
+  const imgShape = mapShapeKindToImageShape(shape.shape)
+  const borderWidth = shape.stroke ? Math.max(1, shape.strokeWidth) : 0
+  const borderColor = shape.stroke || '#000000'
+
+  const imageBlock: ImageBlock = {
+    id: shape.id,
+    type: 'image',
+    x: shape.x,
+    y: shape.y,
+    w: shape.w,
+    h: shape.h,
+    rotation: shape.rotation,
+    opacity: shape.opacity,
+    locked: shape.locked,
+    layerId: shape.layerId,
+    groupId: shape.groupId,
+    story: shape.story,
+    assetId,
+    naturalW,
+    naturalH,
+    fit: 'cover',
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    borderWidth,
+    borderColor,
+    shape: imgShape
+  }
+
+  commit((d) => updateBlocks(d, pageId, new Set([shape.id]), () => imageBlock))
+  useSelection.getState().select(pageId, [shape.id])
+  toast(`Image fitted to ${shape.shape === 'ellipse' ? 'Circle' : shape.shape}`)
+}
+
+export async function insertImageFile(
+  rawFile: File,
+  atPoint?: { x: number; y: number },
+  targetBlockId?: string
+): Promise<void> {
+  const file = ensureImageFile(rawFile)
   const asset = await readImageFile(file)
   if (!asset) return toast('That file is not a supported image')
   const assetId = useDocument.getState().addAsset(asset)
+
+  // 1. If targetBlockId is provided (e.g. dropped on a specific block)
+  if (targetBlockId) {
+    const pageId = activePageId()
+    const page = findPage(doc(), pageId)
+    const target = page?.blocks.find((b) => b.id === targetBlockId)
+    if (target && !target.locked) {
+      if (target.type === 'shape') {
+        fillShapeWithImage(target, assetId, asset.w, asset.h, pageId)
+        return
+      }
+      if (target.type === 'image') {
+        commit((d) =>
+          updateBlocks(d, pageId, new Set([target.id]), (b) =>
+            b.type === 'image'
+              ? { ...b, assetId, naturalW: asset.w, naturalH: asset.h, zoom: 1, panX: 0, panY: 0 }
+              : b
+          )
+        )
+        useSelection.getState().select(pageId, [target.id])
+        toast('Image updated')
+        return
+      }
+    }
+  }
+
+  // 2. If a single editable block is currently selected on the active page
+  const sel = getSelection()
+  const target = sel?.blocks[0]
+  if (sel && sel.blocks.length === 1 && target && !target.locked) {
+    if (target.type === 'shape') {
+      fillShapeWithImage(target, assetId, asset.w, asset.h, sel.pageId)
+      return
+    }
+    if (target.type === 'image') {
+      setImageProps({ assetId, naturalW: asset.w, naturalH: asset.h, zoom: 1, panX: 0, panY: 0 })
+      toast('Image updated')
+      return
+    }
+  }
+
+  // 3. Otherwise, insert a new image block on the page
+  const pageId = activePageId()
   const block = makeImage(doc().setup, { x: 0, y: 0, layerId: activeLayerId() }, assetId, asset.w, asset.h)
-  insertBlocks([{ ...block, ...placement(block.w, block.h) }])
+  const pos = atPoint
+    ? {
+        x: Math.round(clamp(atPoint.x - block.w / 2, 0, doc().setup.width - block.w)),
+        y: Math.round(clamp(atPoint.y - block.h / 2, 0, doc().setup.height - block.h)),
+        layerId: activeLayerId()
+      }
+    : placement(block.w, block.h, pageId)
+
+  insertBlocks([{ ...block, ...pos }], pageId)
 }
 
 /** Swaps the picture of the selected image frame, keeping its frame. */
 export async function replaceImageFile(file: File): Promise<void> {
-  const asset = await readImageFile(file)
+  const asset = await readImageFile(ensureImageFile(file))
   if (!asset) return toast('That file is not a supported image')
   const assetId = useDocument.getState().addAsset(asset)
   setImageProps({ assetId, naturalW: asset.w, naturalH: asset.h, zoom: 1, panX: 0, panY: 0 })

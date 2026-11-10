@@ -4,18 +4,19 @@
  */
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { selectBlocks } from '@/editor/actions'
-import { MIN_BLOCK } from '@/editor/model/defaults'
-import { findPage, updateBlocks } from '@/editor/model/docOps'
+import { MIN_BLOCK, columnSpan, makeText, makeShape } from '@/editor/model/defaults'
+import { addBlocks, findPage, updateBlocks } from '@/editor/model/docOps'
 import { normalizeAngle, rectsIntersect, rotateVec, unionRects } from '@/editor/model/geometry'
-import type { Block, ImageBlock } from '@/editor/model/types'
+import type { Block, ImageBlock, TextBlock } from '@/editor/model/types'
 import { blockBounds, blockElement, blockRect } from '@/editor/measure'
 import { trackPointer } from '@/editor/pointer'
 import { createSnapper } from '@/editor/snapping'
-import { getSelection } from '@/editor/state'
+import { activeLayerId, getSelection } from '@/editor/state'
+import { uid } from '@/lib/ids'
 import { clamp, round2 } from '@/lib/math'
 import { useDocument } from '@/store/documentStore'
 import { useSelection } from '@/store/selectionStore'
-import { useView } from '@/store/viewStore'
+import { useView, type Tool } from '@/store/viewStore'
 
 const commit = (...args: Parameters<ReturnType<typeof useDocument.getState>['commit']>) =>
   useDocument.getState().commit(...args)
@@ -208,3 +209,237 @@ export function startMarquee(e: ReactPointerEvent<HTMLElement>, pageId: string):
     }
   )
 }
+
+/**
+ * Flexible Draw & Tap Tool:
+ * Allows user to either drag with cursor to draw a custom box or double-tap / single-click
+ * to place Headline, Sub-headline, Normal Paragraph, U-shape, or L-shape layout.
+ */
+export function startDrawElement(
+  e: ReactPointerEvent<HTMLElement>,
+  pageId: string,
+  tool: Tool = useView.getState().tool
+): void {
+  const pageEl = e.currentTarget
+  const box = pageEl.querySelector<HTMLElement>('.marquee')
+  const { zoom } = useView.getState()
+  const rect = pageEl.getBoundingClientRect()
+  const x0 = (e.clientX - rect.left) / zoom
+  const y0 = (e.clientY - rect.top) / zoom
+  let area = { x: x0, y: y0, w: 0, h: 0 }
+
+  trackPointer(
+    e,
+    (dx, dy) => {
+      const x1 = x0 + dx / zoom
+      const y1 = y0 + dy / zoom
+      area = {
+        x: Math.round(Math.min(x0, x1)),
+        y: Math.round(Math.min(y0, y1)),
+        w: Math.round(Math.abs(x1 - x0)),
+        h: Math.round(Math.abs(y1 - y0))
+      }
+      if (box) {
+        Object.assign(box.style, {
+          display: 'block',
+          left: `${area.x}px`,
+          top: `${area.y}px`,
+          width: `${area.w}px`,
+          height: `${area.h}px`,
+          border: '2px dashed #0284c7',
+          backgroundColor: 'rgba(2, 132, 199, 0.12)'
+        })
+      }
+    },
+    (moved) => {
+      if (box) {
+        box.style.display = 'none'
+        box.style.border = ''
+        box.style.backgroundColor = ''
+      }
+      const setup = useDocument.getState().doc.setup
+      const layerId = activeLayerId()
+      const isDragged = moved && (area.w >= 24 || area.h >= 24)
+
+      let createdBlocks: Block[] = []
+      let focusId: string | null = null
+
+      if (tool === 'draw-headline') {
+        const w = isDragged ? Math.max(80, area.w) : Math.round(columnSpan(setup, 3))
+        const h = isDragged ? Math.max(32, area.h) : 52
+        const x = isDragged ? area.x : Math.round(x0)
+        const y = isDragged ? area.y : Math.round(y0)
+        const base = makeText('headline', setup, { x, y, layerId }, 'శీర్షిక (Headline) ఇక్కడ రాయండి')
+        const block: TextBlock = {
+          ...base,
+          w,
+          h,
+          style: {
+            ...base.style,
+            align: 'center'
+          }
+        }
+        createdBlocks = [block]
+        focusId = block.id
+      } else if (tool === 'draw-subheadline') {
+        const w = isDragged ? Math.max(80, area.w) : Math.round(columnSpan(setup, 3))
+        const h = isDragged ? Math.max(26, area.h) : 38
+        const x = isDragged ? area.x : Math.round(x0)
+        const y = isDragged ? area.y : Math.round(y0)
+        const base = makeText('subtitle', setup, { x, y, layerId }, 'ఉప శీర్షిక (Sub-headline) ఇక్కడ రాయండి')
+        const block: TextBlock = {
+          ...base,
+          w,
+          h,
+          style: {
+            ...base.style,
+            align: 'center'
+          }
+        }
+        createdBlocks = [block]
+        focusId = block.id
+      } else if (tool === 'draw-paragraph') {
+        const w = isDragged ? Math.max(80, area.w) : Math.round(columnSpan(setup, 2))
+        const h = isDragged ? Math.max(40, area.h) : 150
+        const x = isDragged ? area.x : Math.round(x0)
+        const y = isDragged ? area.y : Math.round(y0)
+        const base = makeText('body', setup, { x, y, layerId }, 'ఇక్కడ మీ వార్తా కథనం లేదా పేరాగ్రాఫ్ టైప్ చేయండి లేదా పేస్ట్ చేయండి...')
+        const block: TextBlock = {
+          ...base,
+          w,
+          h,
+          style: {
+            ...base.style,
+            align: 'justify'
+          }
+        }
+        createdBlocks = [block]
+        focusId = block.id
+      } else if (tool === 'draw-u-shape') {
+        // U-Shape: Left text, Middle photo, Right text, and text continuing underneath across full width
+        const w = isDragged ? Math.max(160, area.w) : Math.round(columnSpan(setup, 3))
+        const h = isDragged ? Math.max(120, area.h) : 220
+        const x = isDragged ? area.x : Math.round(x0)
+        const y = isDragged ? area.y : Math.round(y0)
+        const groupId = uid('g')
+
+        const topH = Math.round(h * 0.58)
+        const bottomH = Math.max(40, h - topH - 6)
+        const colW = Math.round((w - 16) / 3)
+        const photoW = colW
+        const photoX = x + colW + 8
+
+        const baseLeft = makeText('body', setup, { x, y, layerId }, 'ప్రధాన వార్తా కథనం మొదటి భాగం ఇక్కడ రాయండి. సిలబుల్ సమతూకంతో అక్షరాలు సమానంగా విస్తరిస్తాయి...')
+        const leftBlock: TextBlock = {
+          ...baseLeft,
+          w: colW,
+          h: topH,
+          groupId,
+          style: { ...baseLeft.style, align: 'justify' }
+        }
+        const imgBlock: Block = {
+          ...makeShape('rect', setup, { x: photoX, y, layerId }),
+          w: photoW,
+          h: topH,
+          fill: '#e2e8f0',
+          stroke: '#cbd5e1',
+          strokeWidth: 1,
+          groupId
+        }
+        const baseRight = makeText('body', setup, { x: photoX + photoW + 8, y, layerId }, 'వార్తా కథనం కొనసాగింపు కుడివైపు కాలమ్‌లో సాగుతుంది. ప్రతీ అక్షరం చక్కని అమరికతో దర్శనమిస్తుంది...')
+        const rightBlock: TextBlock = {
+          ...baseRight,
+          w: w - (photoX + photoW + 8 - x),
+          h: topH,
+          groupId,
+          style: { ...baseRight.style, align: 'justify' }
+        }
+        const baseBottom = makeText('body', setup, { x, y: y + topH + 6, layerId }, 'ఇక్కడ వార్తా కథనం పూర్తి పాఠం క్రింద మొత్తం వెడల్పున సజావుగా కొనసాగుతుంది...')
+        const bottomBlock: TextBlock = {
+          ...baseBottom,
+          w,
+          h: bottomH,
+          groupId,
+          style: { ...baseBottom.style, align: 'justify' }
+        }
+        createdBlocks = [leftBlock, imgBlock, rightBlock, bottomBlock]
+        focusId = leftBlock.id
+      } else if (tool === 'draw-l-shape') {
+        // L-Shape: Left text, Right photo, and text continuing underneath across full width
+        const w = isDragged ? Math.max(140, area.w) : Math.round(columnSpan(setup, 2))
+        const h = isDragged ? Math.max(100, area.h) : 200
+        const x = isDragged ? area.x : Math.round(x0)
+        const y = isDragged ? area.y : Math.round(y0)
+        const groupId = uid('g')
+
+        const topH = Math.round(h * 0.58)
+        const bottomH = Math.max(40, h - topH - 6)
+        const textW = Math.round((w - 8) * 0.52)
+        const photoW = w - textW - 8
+
+        const baseLeft = makeText('body', setup, { x, y, layerId }, 'L-ఆకారపు పత్రికా రూపకల్పనలో ఎడమవైపు కథనం చక్కగా అమరి ఉంటుంది...')
+        const leftBlock: TextBlock = {
+          ...baseLeft,
+          w: textW,
+          h: topH,
+          groupId,
+          style: { ...baseLeft.style, align: 'justify' }
+        }
+        const imgBlock: Block = {
+          ...makeShape('rect', setup, { x: x + textW + 8, y, layerId }),
+          w: photoW,
+          h: topH,
+          fill: '#e2e8f0',
+          stroke: '#cbd5e1',
+          strokeWidth: 1,
+          groupId
+        }
+        const baseBottom = makeText('body', setup, { x, y: y + topH + 6, layerId }, 'క్రింది భాగంలో మిగిలిన వార్త మొత్తం వెడల్పున సమతుల్యమైన జస్టిఫికేషన్‌తో కొనసాగుతుంది...')
+        const bottomBlock: TextBlock = {
+          ...baseBottom,
+          w,
+          h: bottomH,
+          groupId,
+          style: { ...baseBottom.style, align: 'justify' }
+        }
+        createdBlocks = [leftBlock, imgBlock, bottomBlock]
+        focusId = leftBlock.id
+      } else {
+        // Default Pencil Draw (Headline + Paragraph box)
+        const w = isDragged ? Math.max(80, area.w) : Math.round(columnSpan(setup, 2))
+        const h = isDragged ? Math.max(50, area.h) : 150
+        const x = isDragged ? area.x : Math.round(x0)
+        const y = isDragged ? area.y : Math.round(y0)
+        const groupId = uid('g')
+        const headlineH = Math.round(Math.min(48, Math.max(30, h * 0.32)))
+        const bodyH = Math.max(36, h - headlineH - 6)
+
+        const headlineBlock: TextBlock = {
+          ...makeText('headline', setup, { x, y, layerId }, 'శీర్షిక (Title) ఇక్కడ రాయండి'),
+          w,
+          h: headlineH,
+          groupId,
+          style: { ...makeText('headline', setup, { x, y, layerId }).style, align: 'center' }
+        }
+        const bodyBlock: TextBlock = {
+          ...makeText('body', setup, { x, y: y + headlineH + 6, layerId }, 'ఇక్కడ మీ వార్తా కథనం లేదా పేరాగ్రాఫ్ టైప్ చేయండి లేదా పేస్ట్ చేయండి...'),
+          w,
+          h: bodyH,
+          groupId,
+          style: { ...makeText('body', setup, { x, y, layerId }).style, align: 'justify' }
+        }
+        createdBlocks = [headlineBlock, bodyBlock]
+        focusId = headlineBlock.id
+      }
+
+      if (createdBlocks.length) {
+        commit((d) => addBlocks(d, pageId, createdBlocks))
+        selectBlocks(pageId, createdBlocks.map((b) => b.id))
+        useView.getState().set({ activePageId: pageId, tool: 'select', editingId: focusId })
+      }
+    }
+  )
+}
+
+export const startDrawText = startDrawElement
+

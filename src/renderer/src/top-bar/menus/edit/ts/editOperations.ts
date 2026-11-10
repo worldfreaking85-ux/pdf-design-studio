@@ -6,6 +6,9 @@ import { useUi } from '@/store/uiStore'
 import { useView } from '@/store/viewStore'
 import { finishEditing } from '@/editor/commands/helpers'
 
+import { scrollPageIntoView } from '@/editor/viewport'
+import { toast } from '@/store/uiStore'
+
 /** Drops selected ids that no longer exist after undo/redo. */
 export function pruneSelection(): void {
   const { pageId, ids, select, clear } = useSelection.getState()
@@ -20,12 +23,38 @@ export function pruneSelection(): void {
 
 export function performUndo(): void {
   finishEditing()
-  if (useDocument.getState().undo()) pruneSelection()
+  const ok = useDocument.getState().undo()
+  if (ok) {
+    pruneSelection()
+    const { doc } = useDocument.getState()
+    const currentActive = useView.getState().activePageId
+    const pageExists = doc.pages.some((p) => p.id === currentActive)
+    if (!pageExists && doc.pages[0]) {
+      useView.getState().set({ activePageId: doc.pages[0].id, editingId: null })
+      scrollPageIntoView(doc.pages[0].id)
+    }
+    toast('Undo')
+  } else {
+    toast('Nothing to undo')
+  }
 }
 
 export function performRedo(): void {
   finishEditing()
-  if (useDocument.getState().redo()) pruneSelection()
+  const ok = useDocument.getState().redo()
+  if (ok) {
+    pruneSelection()
+    const { doc } = useDocument.getState()
+    const currentActive = useView.getState().activePageId
+    const pageExists = doc.pages.some((p) => p.id === currentActive)
+    if (!pageExists && doc.pages[0]) {
+      useView.getState().set({ activePageId: doc.pages[0].id, editingId: null })
+      scrollPageIntoView(doc.pages[0].id)
+    }
+    toast('Redo')
+  } else {
+    toast('Nothing to redo')
+  }
 }
 
 export function selectAllOnPage(): void {

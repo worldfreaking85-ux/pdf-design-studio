@@ -6,7 +6,7 @@ import { trackPointer } from '@/editor/pointer'
 import { clampZoom, fitZoom, registerCanvas } from '@/editor/viewport'
 import { useDocument } from '@/store/documentStore'
 import { useSelection } from '@/store/selectionStore'
-import { useView } from '@/store/viewStore'
+import { useView, isDrawTool } from '@/store/viewStore'
 import { PageView } from './PageView'
 
 /** Ctrl/⌘ + wheel zooms around the cursor. */
@@ -40,6 +40,7 @@ export function Canvas() {
   const { width, height } = useDocument((s) => s.doc.setup)
   const activeId = useView((s) => s.activePageId)
   const panning = useView((s) => s.tool === 'hand' || s.spacePan)
+  const drawing = useView((s) => isDrawTool(s.tool))
   const preview = useView((s) => s.preview)
   const current = pages.some((p) => p.id === activeId) ? activeId : pages[0]?.id
 
@@ -80,7 +81,7 @@ export function Canvas() {
       <style>{`@page { size: ${width}px ${height}px; margin: 0 }`}</style>
       <div
         ref={ref}
-        className={`canvas${panning ? ' is-panning' : ''}${preview ? ' is-preview' : ''}`}
+        className={`canvas${panning ? ' is-panning' : ''}${drawing ? ' is-drawing' : ''}${preview ? ' is-preview' : ''}`}
         onPointerDownCapture={onPointerDownCapture}
         onPointerDown={onPointerDown}
       >

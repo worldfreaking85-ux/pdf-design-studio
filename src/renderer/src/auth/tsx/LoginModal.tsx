@@ -30,7 +30,7 @@ export function LoginModal() {
             id="login-email"
             type="email"
             className="auth-input"
-            placeholder="editor@newsdesk.in"
+            placeholder="Enter email address"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -47,7 +47,7 @@ export function LoginModal() {
             id="login-password"
             type="password"
             className="auth-input"
-            placeholder="••••••••"
+            placeholder="Enter password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}

@@ -80,6 +80,14 @@ export function sanitizeTeluguText(text: string): string {
     .replace(/తెలియ\s+(జేశారు|చేశారు|పరిచారు|జెప్పారు|పర్చారు)(?=$|[\s.,!?:;])/g, 'తెలియ$1')
     // Broken elongated vowels before single syllable past verbal endings (వెల్లడించా రు -> వెల్లడించారు, జరిగా యి -> జరిగాయి)
     .replace(/([\u0C00-\u0C7F]+[ాేో])\s+(రు|యి|డు|ది|ము|రుగా|ను)(?=$|[\s.,!?:;])/g, '$1$2')
+    // Remove space before punctuation marks
+    .replace(/[ \t]+([.,!?:;])/g, '$1')
+    // Ensure strictly single space after punctuation marks (prevents wide gaps after full stops)
+    .replace(/([.,!?:;])[ \t]{2,}/g, '$1 ')
+    // Collapse any remaining multiple horizontal spaces to a single space
+    .replace(/[ \t]{2,}/g, ' ')
+    // Trim leading/trailing spaces on each line
+    .replace(/^[ \t]+|[ \t]+$/gm, '')
 }
 
 export function cleanNews(text: string, junk: ReadonlySet<string> = new Set()): string {

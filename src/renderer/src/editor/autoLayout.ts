@@ -28,7 +28,6 @@ import {
   BREAKING_IMPORTANCE,
   BREAKING_RED,
   DECK_INK,
-  JUMP_FILL,
   RULE_COLOR,
   bullets,
   CATEGORY_COLOR,
@@ -41,17 +40,20 @@ import {
   highlightsStyle,
   MAJOR_TIER,
   splitHeadline,
+  condenseHeadline,
   DAILY_BROADSHEET_PROFILE,
   isApprovedHeadlineColor,
   isApprovedHeadlineFont,
   ART_DIRECTOR_PALETTE,
-  CATEGORY_TINT
+  NEWSPAPER_PASTEL_TINTS,
+  PASTEL_BORDER_COLORS
 } from './paperStyle'
 import { charsAbove, ensureFonts, measureLineWidth, measureText, textOverflow } from './textMeasure'
+import { createMastheadBlocks, createFolioBlocks, MASTHEAD_HEIGHT, FOLIO_HEIGHT, useHeaderStore } from '@/header'
 
 const STORY_GAP = 22
 const INNER_GAP = 8
-const HEADLINE_MAX = 90
+const HEADLINE_MAX = 180
 /** Smallest piece of story text worth starting on a page (≈ 3 lines). */
 const MIN_BODY = 60
 /** A story taller than this share of the page gets more columns. */
@@ -98,7 +100,7 @@ const PHOTO_RATIO_MAX = 1.2
 /** An empty strip at a column's foot shorter than this is normal breathing space. */
 const FOOT_SLACK = 12
 /** To close an empty foot, each gap between the stories above opens by at most this much. */
-const MAX_GAP_OPEN = 6
+const MAX_GAP_OPEN = 24
 /** An empty foot taller than this share of the page is reported to the editor. */
 const EMPTY_FOOT = 0.06
 const MM_PER_PX = 25.4 / 96
@@ -269,8 +271,9 @@ export type Accent = 'none' | 'label' | 'rule' | 'strap' | 'highlight' | 'revers
 function neutralBlocks(blocks: readonly Block[]): Block[] {
   return blocks.map((block) => {
     if (!block.story) return block
+    if (block.story.newsId === '__masthead__' || block.story.newsId?.startsWith('__folio_')) return block
     if (block.type === 'shape') {
-      if (block.story.role === 'panel') return { ...block, fill: null, stroke: RULE_COLOR, strokeWidth: 1 }
+      if (block.story.role === 'panel') return { ...block, fill: block.fill ?? null, stroke: block.stroke ?? RULE_COLOR, strokeWidth: block.strokeWidth ?? 1 }
       return block.story.role === 'accent' ? { ...block, fill: LABEL_NEUTRAL } : block
     }
     if (block.type !== 'text') return block
@@ -278,11 +281,7 @@ function neutralBlocks(blocks: readonly Block[]): Block[] {
       case 'headline':
       case 'eyebrow': {
         if (block.style.fill && block.style.color === '#ffffff') return block
-        const cat = block.story.category as NewsCategory
-        const catColor = CATEGORY_COLOR[cat]
-        const cleanFill = block.style.fill === '#fef3c7' ? (CATEGORY_TINT[cat] ?? null) : block.style.fill
-        const headlineColor = (block.story.lead && catColor && cat !== 'general') ? catColor : (block.style.color ?? '#111111')
-        return { ...block, style: { ...block.style, color: headlineColor, fill: cleanFill } }
+        return { ...block, style: { ...block.style, color: '#111111', fill: null, align: 'center' } }
       }
       case 'highlights':
         return { ...block, style: { ...block.style, color: '#111111', fill: null, bulletColor: LABEL_NEUTRAL } }
@@ -330,42 +329,61 @@ interface Story {
   imageTreatment: ImageTreatment
   layoutIntent: string
   columnsRecommended: number | null
+  hasBullets?: boolean
 }
 
 /** The headline the reporter wrote: a short first line followed by more lines. */
 function ownHeadline(text: string): { headline: string; body: string } | null {
   const lines = text.trim().split(/\n+/).map((l) => l.trim()).filter(Boolean)
-  if (lines.length > 1 && lines[0]!.length <= HEADLINE_MAX * 1.5) {
+  if (lines.length > 1 && lines[0]!.length <= 260) {
     return { headline: lines[0]!, body: lines.slice(1).join('\n') }
   }
   return null
 }
 
-/** First line (if the story has several) or first sentence becomes the headline. */
+/** First line (if the story has several) or first complete sentence becomes the headline without mid-sentence truncation. */
 function splitStory(text: string): { headline: string; body: string } {
   const clean = text.trim()
   const own = ownHeadline(clean)
   if (own) return own
   if (clean.length <= HEADLINE_MAX) return { headline: clean, body: '' }
-  const sentence = clean.match(/^(.{12,}?[.!?।])\s+/s)
-  if (sentence && sentence[1]!.length <= HEADLINE_MAX) {
-    return { headline: sentence[1]!, body: clean.slice(sentence[0]!.length) }
+  // Look for first complete sentence (. ! ? ।) up to 240 chars:
+  const sentence = clean.match(/^(.{10,240}?[.!?।])(?:\s+|$)/s)
+  if (sentence) {
+    return { headline: sentence[1]!.trim(), body: clean.slice(sentence[0]!.length).trim() }
   }
+  // Look for clause break (.. or - or —) up to 200 chars:
+  const clause = clean.match(/^(.{15,200}?)(?:\.{2,}|[-–—])(?:\s+|$)/s)
+  if (clause) {
+    return { headline: clause[1]!.trim(), body: clean.slice(clause[0]!.length).trim() }
+  }
+  // Otherwise, cleanly find word boundary around HEADLINE_MAX without slicing words:
   const cut = clean.slice(0, HEADLINE_MAX)
   const space = cut.lastIndexOf(' ')
-  return { headline: `${(space > 30 ? cut.slice(0, space) : cut).trim()}…`, body: clean }
+  const headText = (space > 30 ? cut.slice(0, space) : cut).trim()
+  return { headline: `${headText}.`, body: clean.slice(headText.length).trim() }
 }
 
 /** The AI's newspaper headline replaces the website's; without one, the first line is the headline. */
 function makeStory(item: NewsItem, category: NewsCategory, planned?: DesignPlan['stories'][string]): Story {
   const text = item.text.trim()
+  const userHeadline = item.headline?.trim()
+  const userDeck = item.deck?.trim()
+
   const own = ownHeadline(text)
   // Without an AI model the server's "headline" is just the start of the text.
   const written = planned?.headline && !text.startsWith(planned.headline) ? planned.headline : ''
-  const parts = written ? { headline: written, body: own?.body ?? text } : (own ?? splitStory(text))
-  const chosen = splitHeadline(parts.headline)
+  const parts = userHeadline
+    ? { headline: userHeadline, body: text }
+    : written
+      ? { headline: written, body: own?.body ?? text }
+      : (own ?? splitStory(text))
+
+  const condensed = condenseHeadline(parts.headline)
+  const chosen = splitHeadline(condensed)
+  parts.headline = chosen.eyebrow ? `${chosen.eyebrow}: ${chosen.main}` : chosen.main
   const options = (planned?.headlineOptions ?? [])
-    .map(splitHeadline)
+    .map((opt) => splitHeadline(condenseHeadline(opt)))
     .filter((o) => o.main && o.main !== chosen.main)
   const composition: CompositionType = planned?.composition ?? (
     (planned?.importance ?? 0) >= 8
@@ -388,7 +406,7 @@ function makeStory(item: NewsItem, category: NewsCategory, planned?: DesignPlan[
     area: planned?.area ?? null,
     ...parts,
     ...chosen,
-    deck: planned?.deck?.trim() ?? '',
+    deck: userDeck || (planned?.deck?.trim() ?? ''),
     highlights: planned?.highlights?.filter((h) => h.trim()) ?? [],
     photoFirst: false,
     tier: 1,
@@ -403,8 +421,48 @@ function makeStory(item: NewsItem, category: NewsCategory, planned?: DesignPlan[
     composition,
     imageTreatment,
     layoutIntent: planned?.layoutIntent ?? 'standard',
-    columnsRecommended: planned?.columnsRecommended ?? null
+    columnsRecommended: planned?.columnsRecommended ?? null,
+    hasBullets: false
   }
+}
+
+/**
+ * Extracts 4 to 7 concise, readable bullet points from a Telugu/English news story.
+ * Matches authentic broadsheet highlight boxes (ముఖ్యాంశాలు / ప్రధానాంశాలు).
+ */
+export function extractStoryBullets(story: Story): string[] {
+  if (story.highlights && story.highlights.length >= 3) {
+    return story.highlights.slice(0, 4)
+  }
+  const cleanBody = (story.body || story.item.text || '').trim()
+  if (!cleanBody) return []
+
+  // 1. Check if the text already contains bullet points or list items:
+  const lines = cleanBody.split(/\n+/).map((l) => l.trim()).filter(Boolean)
+  const explicitBullets = lines
+    .filter((l) => /^[•■●▶►▪\-*]|\d+[\.)]\s*/.test(l))
+    .map((l) => l.replace(/^[•■●▶►▪\-*]|\d+[\.)]\s*/, '').trim())
+    .filter((l) => l.length >= 8 && l.length <= 160)
+
+  if (explicitBullets.length >= 3) {
+    return explicitBullets.slice(0, Math.min(4, explicitBullets.length))
+  }
+
+  // 2. Otherwise split into sentences by full stops (. ! ? ।):
+  const rawSentences = cleanBody
+    .split(/(?<=[.!?।])\s+|\n+/)
+    .map((s) => s.trim().replace(/^[•■●▶►▪\-*]\s*/, ''))
+    .filter((s) => s.length >= 10 && s.length <= 150)
+
+  if (rawSentences.length >= 3) {
+    return rawSentences.slice(0, Math.min(4, Math.max(3, rawSentences.length)))
+  }
+
+  // 3. Fallback: clauses / lines
+  if (lines.length >= 2) {
+    return lines.slice(0, Math.min(4, lines.length))
+  }
+  return [story.main || 'ప్రధానాంశాల నివేదిక']
 }
 
 /**
@@ -434,6 +492,192 @@ function assignTiers(stories: Story[]): void {
   })
 }
 
+/**
+ * Authentic Telugu broadsheet editorial art direction:
+ * Injects visual hierarchy, section accent banners, soft background tint panels,
+ * diverse cutout photo shapes, and L/U-shape wrap intents across stories.
+ */
+function applyEditorialArtDirection(stories: Story[], columns = 6, run = 0): void {
+  if (!stories.length) return
+  const [lead, ...others] = stories
+
+  // 1. Lead story styling:
+  if (lead) {
+    lead.tier = MAJOR_TIER
+    if (lead.accent === 'none') {
+      if (lead.deck) {
+        lead.accent = 'strap' // Eenadu white-on-red band under headline
+      } else if (lead.importance >= 7 || lead.category === 'sports' || lead.category === 'movies') {
+        lead.accent = 'reverse_banner' // Solid category-colored banner with white text
+      } else {
+        lead.accent = 'rule' // Section rule line over headline
+      }
+    }
+    if (!lead.tag && lead.importance >= 8) {
+      lead.tag = 'ప్రత్యేకం'
+    }
+  }
+
+  // 2. Feature / highlight panel:
+  // In Telugu papers, at least one prominent secondary feature on the front page
+  // and at least one story on inside pages gets a tinted background panel (CATEGORY_TINT):
+  const frontLimit = Math.min(FRONT_STORIES, stories.length)
+  const frontOthers = stories.slice(1, frontLimit)
+  const insideStories = stories.slice(frontLimit)
+
+  // Guarantee secondary features on the front page get tinted boxes (e.g. Light Blue & Light Green):
+  const frontTarget = Math.min(2, Math.max(1, frontOthers.length))
+  let frontBoxed = frontOthers.filter((s) => s.layoutIntent === 'boxed').length
+  if (frontBoxed < frontTarget && frontOthers.length > 0) {
+    for (const candidate of frontOthers) {
+      if (candidate.accent !== 'reverse_banner' && candidate.layoutIntent !== 'boxed') {
+        candidate.layoutIntent = 'boxed'
+        frontBoxed++
+        if (frontBoxed >= frontTarget) break
+      }
+    }
+  }
+
+  // Inside stories preference for boxed panels (at most 2 per page will receive pastel panels):
+  if (insideStories.length > 0) {
+    for (let i = 0; i < insideStories.length; i += 3) {
+      const group = insideStories.slice(i, i + 3)
+      if (!group.some((s) => s.layoutIntent === 'boxed')) {
+        const candidate =
+          group.find(
+            (s) =>
+              s.category === 'business' ||
+              s.category === 'health' ||
+              s.category === 'education' ||
+              s.category === 'sports' ||
+              s.category === 'movies' ||
+              s.category === 'agriculture' ||
+              s.importance >= 6
+          ) ?? group[0]!
+        candidate.layoutIntent = 'boxed'
+      }
+    }
+  }
+
+  // 3. Reverse banner for a secondary visual story if lead does not already have reverse_banner:
+  const hasReverse = stories.some((s) => s.accent === 'reverse_banner')
+  if (!hasReverse && others.length >= 2) {
+    const visual = others.find((s) => s.accent === 'none' && (s.category === 'sports' || s.category === 'movies' || s.category === 'politics') && s.importance >= 6)
+    if (visual) visual.accent = 'reverse_banner'
+  }
+
+  // 4. Image shapes variety:
+  // Assign distinctive editorial cutout shapes (arch, rounded, circle, oval) across stories:
+  for (const s of stories) {
+    if (s.item.images.length === 0) continue
+    if (s.shape && s.shape !== 'rectangle') continue
+    if (s === lead) {
+      s.shape = s.category === 'movies' || s.category === 'sports' ? 'rounded' : 'rectangle'
+    } else if (s.category === 'movies' || s.category === 'health' || s.category === 'agriculture') {
+      s.shape = s.item.n % 2 === 0 ? 'arch' : 'rounded'
+    } else if (s.category === 'business' || s.category === 'politics' || s.importance >= 7) {
+      s.shape = s.body.length < 250 ? 'circle' : 'rounded'
+    } else {
+      s.shape = s.item.n % 3 === 0 ? 'rounded' : 'rectangle'
+    }
+  }
+
+  // 5. Paragraph wrap shapes (U-shape and L-shape distribution across pages):
+  // User requirements:
+  // - Page 1: BOTH an L-shape paragraph and a U-shape paragraph.
+  //   IMPORTANT: "every time lead news ni U shape vadu change avvali every time lead news U shape ante fixed layout la untadi kada idi okati change cheyu page 1 lo ea news aina sare lead news ani fixed ga pettodu ra"
+  //   Lead news is NOT rigidly fixed to U-shape! Any news on Page 1 can get U-shape, and another gets L-shape!
+  //   The shapes rotate and vary across design runs and stories so the layout stays fresh and authentic.
+  // - Page 2: ONLY U-shape paragraph (Even pages: U-shape only).
+  // - Page 3: ONLY L-shape paragraph (Odd pages >= 3: L-shape only).
+  // - Remaining pages alternate: Even pages -> U-shape; Odd pages -> L-shape.
+
+  const frontStoriesWithImages = [lead, ...frontOthers].filter((s): s is Story => !!s && s.item.images.length > 0)
+
+  if (frontStoriesWithImages.length === 1) {
+    const s = frontStoriesWithImages[0]!
+    s.photoFirst = false
+    s.layoutIntent = 'u_shape'
+    s.columnsRecommended = Math.max(2, Math.min(columns, s === lead ? Math.round((columns * 2) / 3) : 3))
+    // Also assign L-shape to another front story (without image) so Page 1 always has BOTH U and L:
+    const otherFront = frontOthers.find((o) => o !== s)
+    if (otherFront) {
+      otherFront.layoutIntent = 'l_shape'
+      otherFront.columnsRecommended = 2
+    }
+  } else if (frontStoriesWithImages.length >= 2) {
+    // Both U-shape and L-shape on Page 1.
+    const uIndex = (run + 1) % frontStoriesWithImages.length
+    let lIndex = run % frontStoriesWithImages.length
+    if (lIndex === uIndex) {
+      lIndex = (uIndex + 1) % frontStoriesWithImages.length
+    }
+
+    frontStoriesWithImages.forEach((s, idx) => {
+      s.photoFirst = false
+      if (idx === uIndex) {
+        s.layoutIntent = 'u_shape'
+        s.columnsRecommended = Math.max(2, Math.min(columns, s === lead ? Math.round((columns * 2) / 3) : 3))
+      } else if (idx === lIndex) {
+        s.layoutIntent = 'l_shape'
+        s.columnsRecommended = 2
+      } else {
+        s.layoutIntent = 'standard'
+      }
+    })
+  } else if (frontOthers.length > 0) {
+    // No images on front page: assign L-shape (without image) to a front story
+    frontOthers[0]!.layoutIntent = 'l_shape'
+    frontOthers[0]!.columnsRecommended = 2
+  }
+
+  // Inside stories: Alternate between U-shape (even pages: Page 2, Page 4...)
+  // and L-shape (odd pages >= 3: Page 3, Page 5...).
+  // L-shape can be with image OR without image!
+  if (insideStories.length > 0) {
+    for (let i = 0; i < insideStories.length; i += 3) {
+      const pageGroup = insideStories.slice(i, i + 3)
+      const pageN = 2 + Math.floor(i / 3)
+      if (pageN % 2 === 0) {
+        // Even page (Page 2, 4...): ONLY U-shape for story with image
+        const imgStory = pageGroup.find((s) => s.item.images.length > 0)
+        if (imgStory) {
+          imgStory.photoFirst = false
+          imgStory.layoutIntent = 'u_shape'
+          imgStory.columnsRecommended = Math.min(3, columns)
+        }
+      } else {
+        // Odd page (Page 3, 5...): ONLY L-shape! (WITH or WITHOUT image)
+        const candidate = pageGroup.find((s) => s.item.images.length > 0) ?? pageGroup[0]
+        if (candidate) {
+          candidate.photoFirst = false
+          candidate.layoutIntent = 'l_shape'
+          candidate.columnsRecommended = 2
+        }
+      }
+    }
+  }
+
+  // 6. Guarantee at least ONE bullet points news story on EVERY page:
+  // User requirement: "see this ila bullets points tho oka news aina ravali ra any page"
+  // Page 1:
+  const frontBulletStory = frontOthers.find((s) => s.layoutIntent === 'l_shape') ?? frontOthers[frontOthers.length - 1]
+  if (frontBulletStory) {
+    frontBulletStory.hasBullets = true
+    frontBulletStory.highlights = extractStoryBullets(frontBulletStory)
+  }
+
+  // Inside pages:
+  for (let i = 0; i < insideStories.length; i += 3) {
+    const pageGroup = insideStories.slice(i, i + 3)
+    const bulletCandidate = pageGroup.find((s) => s.layoutIntent === 'l_shape') ?? pageGroup[pageGroup.length - 1]
+    if (bulletCandidate) {
+      bulletCandidate.hasBullets = true
+      bulletCandidate.highlights = extractStoryBullets(bulletCandidate)
+    }
+  }
+}
+
 /** Widest a photo may be shown without enlarging it too much; a soft photo is kept smaller (unknown size: no limit). */
 function photoMaxW(assetId: string): number {
   const w = useDocument.getState().assets[assetId]?.w
@@ -449,17 +693,21 @@ function leadLayouts(story: Story, photoW: (layout: LeadLayout) => number): Lead
   const short = story.body.length < SHORT_LEAD
   if (!photos.length) return short ? ['columns'] : ['columns', 'classic']
   let fits: LeadLayout[]
-  if (photos.length > 1) fits = short ? ['photoTop', 'photoFirst'] : ['classic', 'photoTop', 'photoFirst']
-  else {
+  if (photos.length > 1) {
+    fits = short ? ['classic', 'photoTop', 'photoFirst', 'photoSide'] : ['classic', 'photoTop', 'photoFirst', 'photoSide']
+  } else {
     const asset = useDocument.getState().assets[photos[0]!]
     const aspect = asset?.w && asset.h ? asset.w / asset.h : 1.5
     fits =
       aspect >= 1.35
-        ? ['photoTop', 'photoFirst', 'photoSide', 'classic']
+        ? ['classic', 'photoTop', 'photoFirst', 'photoSide']
         : aspect < 0.95
-          ? ['photoSide', 'classic']
-          : ['photoSide', 'photoTop', 'classic']
+          ? ['classic', 'photoSide']
+          : ['classic', 'photoSide', 'photoTop']
     if (short) fits = fits.filter((l) => l !== 'classic')
+  }
+  if (story.layoutIntent === 'l_shape' && !fits.includes('photoSide')) {
+    fits.push('photoSide')
   }
   const sharp = fits.filter((l) => photos.every((id) => photoW(l) <= photoMaxW(id)))
   return sharp.length ? sharp : [fits.reduce((a, b) => (photoW(b) < photoW(a) ? b : a))]
@@ -507,7 +755,7 @@ function splitToFit(text: string, style: TextStyle, w: number, maxH: number): [s
   const cols = Math.max(1, style.columns)
   const pad = style.padding
   const lineH = style.fontSize * style.lineHeight
-  const lines = Math.floor((maxH - 2 * pad) / lineH) - 1
+  const lines = Math.floor((maxH - 2 * pad + 2) / lineH)
   if (lines < 1) return ['', text]
   const colW = (w - 2 * pad - (cols - 1) * style.columnGap) / cols
   let cut = charsAbove(text, style, colW + 2 * pad, pad + cols * lines * lineH)
@@ -517,13 +765,7 @@ function splitToFit(text: string, style: TextStyle, w: number, maxH: number): [s
   }
   for (let tries = 0; tries < 8; tries++) {
     let end = cut
-    // Prefer splitting at a paragraph boundary if one is nearby
-    const para = text.lastIndexOf('\n', end)
-    if (para > 0 && para >= Math.floor(end * 0.8)) {
-      end = para
-    } else {
-      while (end > 0 && !/\s/.test(text[end]!)) end--
-    }
+    while (end > 0 && !/\s/.test(text[end]!)) end--
     if (end <= 0) return ['', text]
     const head = text.slice(0, end).trim()
     if (measureText(head, style, w) <= maxH) {
@@ -543,16 +785,11 @@ function fillFrom(text: string, style: TextStyle, w: number, maxH: number, fits:
   while (hi - lo > 1) {
     const half = Math.floor((lo + hi) / 2)
     let mid = half
-    const para = text.lastIndexOf('\n', mid)
-    if (para > lo && para >= Math.floor(mid * 0.85)) {
-      mid = para
-    } else {
-      while (mid < hi && !/\s/.test(text[mid]!)) mid++
-      if (mid >= hi) {
-        mid = half
-        while (mid > lo && !/\s/.test(text[mid]!)) mid--
-        if (mid <= lo) break
-      }
+    while (mid < hi && !/\s/.test(text[mid]!)) mid++
+    if (mid >= hi) {
+      mid = half
+      while (mid > lo && !/\s/.test(text[mid]!)) mid--
+      if (mid <= lo) break
     }
     if (measureText(text.slice(0, mid).trim(), style, w) <= maxH) lo = mid
     else hi = mid
@@ -560,12 +797,15 @@ function fillFrom(text: string, style: TextStyle, w: number, maxH: number, fits:
   return lo
 }
 
+export type TextWrapMode = 'none' | 'u_shape' | 'l_shape' | 'inset'
+
 /** Story blocks stacked top to bottom (y relative to the part's top). */
 interface Part {
   blocks: Block[]
   height: number
   /** A story's own top (not a "continued" heading): its text opens with the small title run in. */
   opens?: boolean
+  wrapMode?: TextWrapMode
 }
 
 /** The story text opens naturally without duplicate headline phrases. */
@@ -590,7 +830,8 @@ function roleStyles(setup: PageSetup, memory: AiMemory): RoleStyles {
       bold: profile.leadHeadline.bold,
       fontSize: profile.leadHeadline.fontSize,
       lineHeight: profile.leadHeadline.lineHeight,
-      color: profile.leadHeadline.color
+      color: profile.leadHeadline.color,
+      align: 'center'
     },
     headline: {
       ...baseStyle(setup, 'headline'),
@@ -598,7 +839,8 @@ function roleStyles(setup: PageSetup, memory: AiMemory): RoleStyles {
       bold: profile.standardHeadline.bold,
       fontSize: profile.standardHeadline.fontSize,
       lineHeight: profile.standardHeadline.lineHeight,
-      color: profile.standardHeadline.color
+      color: profile.standardHeadline.color,
+      align: 'center'
     },
     // Set tight, like a daily broadsheet.
     body: {
@@ -606,7 +848,8 @@ function roleStyles(setup: PageSetup, memory: AiMemory): RoleStyles {
       fontFamily: profile.body.fontFamily,
       fontSize: 14,
       lineHeight: 1.45,
-      paragraphSpacing: 2,
+      paragraphSpacing: 4,
+      align: 'left',
       color: profile.body.color
     }
   }
@@ -652,29 +895,28 @@ function dropCapFits(story: Story): boolean {
 }
 
 /**
- * Body text flows in one text column per page column, like a printed paper: justified, its Telugu
- * words breaking between syllables at line ends so no big gaps open (see shownText), and only a
- * feature lead (`drop`) opens with a big first letter.
+ * Body text flows in one text column per page column, like a printed paper: left-aligned with
+ * natural tight spacing between words so no unsightly gaps open.
  */
 function bodyStyle(ctx: BuildContext, span: number, story: Story, drop = false): TextStyle {
   const style = ctx.styles.body
   return {
     ...style,
-    align: ctx.memory.styles.body?.align ?? 'justify',
+    align: 'justify',
     columns: span,
     columnGap: Math.round(ctx.setup.gutter),
     dropCap: drop && dropCapFits(story)
   }
 }
 
-const jumpStyle = (ctx: BuildContext, align: TextStyle['align']): TextStyle => ({
+const jumpStyle = (ctx: BuildContext, align: TextStyle['align'] = 'right'): TextStyle => ({
   ...ctx.styles.kicker,
-  fontSize: 13,
+  fontSize: 12,
   bold: true,
   italic: false,
-  color: '#1a2233',
-  fill: align === 'right' ? JUMP_FILL : null,
-  padding: align === 'right' ? 5 : ctx.styles.kicker.padding,
+  color: '#334155',
+  fill: null,
+  padding: 0,
   align
 })
 
@@ -691,19 +933,21 @@ const tagStyle = (ctx: BuildContext): TextStyle => ({
 })
 
 /**
- * The longest start of `text` that fits with an inline continuation marker "(మిగతా Nవ పేజీలో...)" at the paragraph edge.
+ * The longest start of `text` that fits with a continuation marker "(మిగతా Nవ పేజీలో...)" at the paragraph edge.
+ * Reserves room for the jump line block (INNER_GAP + jumpH + cushion = 36px) so that text and jump block
+ * fit strictly inside maxH without overflowing the page edge, and guarantees clean flow onto Page 2.
  */
 function splitWithJump(text: string, style: TextStyle, w: number, maxH: number, _ctx: BuildContext): [string, string] {
-  const dummyJump = ` ${jumpTo(99)}`
-  const [now, later] = splitToFit(text, style, w, maxH)
+  const JUMP_RESERVE = 36
+  const targetH = Math.max(0, maxH - JUMP_RESERVE)
+  const [now, later] = splitToFit(text, style, w, targetH)
   if (!now) return ['', text]
-  if (measureText(now + dummyJump, style, w) <= maxH) {
+  if (measureText(now, style, w) <= targetH) {
     return [now, later]
   }
-  const shorterCut = Math.max(0, now.length - dummyJump.length * 2)
-  const cut = fillFrom(now, style, w, maxH, shorterCut)
+  const cut = fillFrom(now, style, w, targetH, Math.max(0, now.length - 20))
   let head = now.slice(0, cut).trim()
-  while (head && measureText(head + dummyJump, style, w) > maxH) {
+  while (head && measureText(head, style, w) > targetH) {
     const lastSpace = head.lastIndexOf(' ')
     if (lastSpace <= 0) break
     head = head.slice(0, lastSpace).trim()
@@ -761,10 +1005,10 @@ function stacker(story: Story, lead: boolean, span: number, ctx: BuildContext, f
       if (count === 1) {
         const assetId = assetIds[0]!
         const asset = useDocument.getState().assets[assetId]
-        const img = makeImage(ctx.setup, at, assetId, asset?.w ?? 0, asset?.h ?? 0, 'contain')
+        const img = makeImage(ctx.setup, at, assetId, asset?.w ?? 0, asset?.h ?? 0, 'cover')
         const natural = img.naturalW && img.naturalH ? img.naturalH / img.naturalW : 0.66
         const outline = lead ? 'rectangle' : story.shape
-        if (outline === 'circle') {
+        if (outline === 'circle' || outline === 'oval') {
           const d = Math.round(w * CIRCLE_SHARE)
           blocks.push({ ...img, shape: outline, x: Math.round((w - d) / 2), y, w: d, h: d, story: { newsId: story.item.id, role: 'image', lead, category: story.category } })
           y += d + INNER_GAP
@@ -774,7 +1018,7 @@ function stacker(story: Story, lead: boolean, span: number, ctx: BuildContext, f
         // Natural aspect ratio preservation prevents cropping of text or faces
         const maxH = Math.round(contentH * (lead ? 0.45 : 0.4))
         const finalH = Math.min(maxH, Math.round(w * natural))
-        place(outline === 'rounded' ? { ...img, shape: outline } : img, finalH, 'image')
+        place(outline !== 'rectangle' ? { ...img, shape: outline } : img, finalH, 'image')
         caption('left')
         return
       }
@@ -927,32 +1171,110 @@ function stacker(story: Story, lead: boolean, span: number, ctx: BuildContext, f
       return now ? later : text
     },
     /**
-     * L-shape layout: Photo on left (imgSpan columns), text beside it on right, and text continuing across full width underneath.
+     * L-shape layout: Photo on right (imgSpan columns), text on left, matching user reference screenshot.
+     * Snaps photo height to exact integer multiples of text line-height so text and photo end
+     * at the exact same baseline with zero gap before continuation text.
      */
     lShape(assetId: string, text: string, imgSpan: number): string {
       const asset = useDocument.getState().assets[assetId]
       const imgW = columnSpan(ctx.setup, imgSpan)
       const natural = asset?.w && asset.h ? asset.h / asset.w : 0.66
-      const maxH = Math.round(columnSpan(ctx.setup, 1) * 2.2)
-      const imgH = Math.round(Math.min(maxH, Math.max(imgW * 0.45, imgW * natural)))
       const besideCols = Math.max(1, span - imgSpan)
       const besideW = columnSpan(ctx.setup, besideCols)
       const besideStyle = bodyStyle(ctx, besideCols, story)
-      const outline = story.shape === 'circle' ? 'circle' : story.shape === 'rounded' ? 'rounded' : 'rectangle'
-      const img = makeImage(ctx.setup, at, assetId, asset?.w ?? 0, asset?.h ?? 0, 'contain')
+      const lineH = besideStyle.fontSize * besideStyle.lineHeight
+
+      // Snap photo height to exact integer multiple of lines of text (e.g. 5-8 lines)
+      const rawH = Math.min(columnSpan(ctx.setup, 1) * 2.2, Math.max(imgW * 0.5, imgW * natural))
+      const targetLines = Math.max(4, Math.round(rawH / lineH))
+      const imgH = Math.round(targetLines * lineH)
+
+      const outline = story.shape ?? 'rectangle'
+      const img = makeImage(ctx.setup, at, assetId, asset?.w ?? 0, asset?.h ?? 0, 'cover')
+
+      // Photo on the RIGHT (w - imgW), Text on the LEFT (0) matching user reference screenshot
+      const imgX = w - imgW
+      const textX = 0
       blocks.push({
         ...img,
         shape: outline,
-        x: 0,
+        x: imgX,
         y,
         w: imgW,
         h: imgH,
         story: { newsId: story.item.id, role: 'image', lead, category: story.category }
       })
+
       const [now, later] = splitToFit(text, besideStyle, besideW, imgH)
       let th = imgH
       if (now) {
         th = Math.max(imgH, measureText(now, besideStyle, besideW))
+        blocks.push({
+          ...makeText('body', ctx.setup, at, now),
+          style: besideStyle,
+          x: textX,
+          y,
+          w: besideW,
+          h: th,
+          story: { newsId: story.item.id, role: 'body', lead, category: story.category }
+        })
+      }
+      // Zero gap before continuation line so it flows seamlessly on the next line
+      y += Math.max(imgH, th)
+      if (story.caption) {
+        caption('right')
+      }
+      return now ? later : text
+    },
+    /**
+     * L-shape layout without Image: Editorial Bullet Points / Highlights box on left (sideSpan columns),
+     * text beside it on right, and text continuing across full width underneath.
+     * Fulfills user requirement: "L shape with image ye kadu without image kuda ravochu".
+     */
+    lShapeText(text: string, sideSpan: number): string {
+      const bulletPoints = extractStoryBullets(story)
+      const bulletsText = bullets(bulletPoints)
+
+      const sideCols = sideSpan
+      const sideW = columnSpan(ctx.setup, sideCols)
+      const besideCols = Math.max(1, span - sideCols)
+      const besideW = columnSpan(ctx.setup, besideCols)
+
+      const sideStyle: TextStyle = {
+        ...highlightsStyle(ctx.styles.body),
+        fontSize: Math.max(12, Math.round(ctx.styles.body.fontSize * 0.95)),
+        lineHeight: 1.45,
+        fill: '#faf2e6', // Warm cream background from user screenshot
+        color: '#111111',
+        bold: true,
+        padding: 8,
+        align: 'left',
+        paragraphSpacing: 4
+      }
+
+      const besideStyle = bodyStyle(ctx, besideCols, story)
+      const lineH = besideStyle.fontSize * besideStyle.lineHeight
+      const measuredH = measureText(bulletsText, sideStyle, sideW)
+      const minH = Math.round(columnSpan(ctx.setup, 1) * 0.85)
+      const maxH = Math.round(columnSpan(ctx.setup, 1) * 2.0)
+      const rawH = Math.round(Math.min(maxH, Math.max(minH, measuredH)))
+      const targetLines = Math.max(4, Math.round(rawH / lineH))
+      const sideH = Math.round(targetLines * lineH)
+
+      blocks.push({
+        ...makeText('body', ctx.setup, at, bulletsText),
+        style: sideStyle,
+        x: 0,
+        y,
+        w: sideW,
+        h: sideH,
+        story: { newsId: story.item.id, role: 'highlights', lead, category: story.category }
+      })
+
+      const [now, later] = splitToFit(text, besideStyle, besideW, sideH)
+      let th = sideH
+      if (now) {
+        th = Math.max(sideH, measureText(now, besideStyle, besideW))
         blocks.push({
           ...makeText('body', ctx.setup, at, now),
           style: besideStyle,
@@ -963,35 +1285,97 @@ function stacker(story: Story, lead: boolean, span: number, ctx: BuildContext, f
           story: { newsId: story.item.id, role: 'body', lead, category: story.category }
         })
       }
-      y += Math.max(imgH, th) + INNER_GAP
-      if (story.caption) {
-        caption('left')
-      }
+      y += Math.max(sideH, th)
       return now ? later : text
     },
     /**
-     * U-shape layout: Text on left column, Photo in middle, Text on right column, and text continuing across full width underneath.
+     * Dedicated bullet points story box (matching user screenshot with cream tint and round bullets).
+     * Fulfills user requirement: "see this ila bullets points tho oka news aina ravali ra any page".
+     */
+    bulletList(_text: string): string {
+      const bulletPoints = extractStoryBullets(story)
+      const bulletsText = bullets(bulletPoints)
+
+      const boxStyle: TextStyle = {
+        ...highlightsStyle(ctx.styles.body),
+        fill: '#faf2e6', // Cream tint from user screenshot
+        color: '#111111',
+        bold: true,
+        padding: 10,
+        align: 'left',
+        paragraphSpacing: 6,
+        lineHeight: 1.45
+      }
+
+      const h = measureText(bulletsText, boxStyle, w)
+      blocks.push({
+        ...makeText('body', ctx.setup, at, bulletsText),
+        style: boxStyle,
+        x: 0,
+        y,
+        w,
+        h,
+        story: { newsId: story.item.id, role: 'highlights', lead, category: story.category }
+      })
+      y += h + Math.max(4, ctx.styles.body.paragraphSpacing || 4)
+      return _text
+    },
+    /**
+     * U-shape layout: Text on left, Photo in middle, Text on right, and text continuing across full width underneath.
+     * Supports both broadsheet lead spans (3-6 columns) and compact 2-column secondary/inside stories.
      */
     uShape(assetId: string, text: string): string {
       const asset = useDocument.getState().assets[assetId]
       const gutter = ctx.setup.gutter
-      const colW = columnSpan(ctx.setup, 1)
       const natural = asset?.w && asset.h ? asset.h / asset.w : 0.66
-      const imgH = Math.round(Math.min(colW * 1.8, Math.max(colW * 0.5, colW * natural)))
-      const sideStyle = bodyStyle(ctx, 1, story)
-      const leftW = colW
-      const rightW = colW
-      const centerCol = 1
-      const centerX = centerCol * (colW + gutter)
-      const [leftText, restAfterLeft] = splitToFit(text, sideStyle, leftW, imgH)
-      const [rightText, later] = splitToFit(restAfterLeft, sideStyle, rightW, imgH)
+
+      let leftW: number
+      let rightW: number
+      let imgW: number
+      let centerX: number
+      let rightX: number
+      let leftStyle: TextStyle
+      let rightStyle: TextStyle
+
+      if (span <= 2) {
+        const totalW = columnSpan(ctx.setup, span)
+        imgW = Math.round((totalW - 2 * gutter) * 0.42)
+        leftW = Math.floor((totalW - imgW - 2 * gutter) / 2)
+        rightW = totalW - imgW - 2 * gutter - leftW
+        centerX = leftW + gutter
+        rightX = centerX + imgW + gutter
+        leftStyle = bodyStyle(ctx, 1, story)
+        rightStyle = bodyStyle(ctx, 1, story)
+      } else {
+        const colW = columnSpan(ctx.setup, 1)
+        const imgCols = span >= 6 ? 2 : span >= 4 ? 2 : 1
+        const sideCols = Math.max(1, Math.floor((span - imgCols) / 2))
+        const leftCols = sideCols
+        const rightCols = Math.max(1, span - imgCols - leftCols)
+
+        leftW = columnSpan(ctx.setup, leftCols)
+        rightW = columnSpan(ctx.setup, rightCols)
+        imgW = columnSpan(ctx.setup, imgCols)
+        centerX = leftCols * (colW + gutter)
+        rightX = (leftCols + imgCols) * (colW + gutter)
+        leftStyle = bodyStyle(ctx, leftCols, story)
+        rightStyle = bodyStyle(ctx, rightCols, story)
+      }
+
+      const lineH = leftStyle.fontSize * leftStyle.lineHeight
+      const rawH = Math.round(Math.min(imgW * 1.5, Math.max(imgW * 0.45, imgW * natural)))
+      const targetLines = Math.max(4, Math.round(rawH / lineH))
+      const imgH = Math.round(targetLines * lineH)
+
+      const [leftText, restAfterLeft] = splitToFit(text, leftStyle, leftW, imgH)
+      const [rightText, later] = splitToFit(restAfterLeft, rightStyle, rightW, imgH)
       let maxH = imgH
       if (leftText) {
-        const lh = measureText(leftText, sideStyle, leftW)
+        const lh = measureText(leftText, leftStyle, leftW)
         maxH = Math.max(maxH, lh)
         blocks.push({
           ...makeText('body', ctx.setup, at, leftText),
-          style: sideStyle,
+          style: leftStyle,
           x: 0,
           y,
           w: leftW,
@@ -999,30 +1383,30 @@ function stacker(story: Story, lead: boolean, span: number, ctx: BuildContext, f
           story: { newsId: story.item.id, role: 'body', lead, category: story.category }
         })
       }
-      const img = makeImage(ctx.setup, at, assetId, asset?.w ?? 0, asset?.h ?? 0, 'contain')
+      const img = makeImage(ctx.setup, at, assetId, asset?.w ?? 0, asset?.h ?? 0, 'cover')
       blocks.push({
         ...img,
-        shape: story.shape === 'circle' ? 'circle' : story.shape === 'rounded' ? 'rounded' : 'rectangle',
+        shape: story.shape ?? 'rectangle',
         x: centerX,
         y,
-        w: colW,
+        w: imgW,
         h: imgH,
         story: { newsId: story.item.id, role: 'image', lead, category: story.category }
       })
       if (rightText) {
-        const rh = measureText(rightText, sideStyle, rightW)
+        const rh = measureText(rightText, rightStyle, rightW)
         maxH = Math.max(maxH, rh)
         blocks.push({
           ...makeText('body', ctx.setup, at, rightText),
-          style: sideStyle,
-          x: 2 * (colW + gutter),
+          style: rightStyle,
+          x: rightX,
           y,
           w: rightW,
           h: rh,
           story: { newsId: story.item.id, role: 'body', lead, category: story.category }
         })
       }
-      y += maxH + INNER_GAP
+      y += maxH
       if (story.caption) {
         caption('center')
       }
@@ -1032,36 +1416,71 @@ function stacker(story: Story, lead: boolean, span: number, ctx: BuildContext, f
   }
 }
 
-export type TextWrapMode = 'none' | 'l_shape' | 'u_shape' | 'inset'
+export interface ExistingPageWrapCounts {
+  uCount: number
+  lCount: number
+}
 
-export function getStoryWrapMode(story: Story, span: number, lead: boolean): TextWrapMode {
-  if (story.item.images.length === 0 || lead || story.photoFirst) return 'none'
-  if (story.shape === 'circle' && span >= 2) return 'inset'
-  if (story.layoutIntent === 'u_shape' || story.imageTreatment === ('u_shape' as any)) {
-    if (span >= 3 && story.body.length >= 250) return 'u_shape'
+export function getStoryWrapMode(
+  story: Story,
+  span: number,
+  _lead: boolean,
+  pageN?: number,
+  existingCounts?: ExistingPageWrapCounts
+): TextWrapMode {
+  if (!story.body) return 'none'
+
+  const effectivePageN = pageN ?? 1
+  const hasImages = story.item.images.length > 0
+  const uCount = existingCounts?.uCount ?? 0
+  const lCount = existingCounts?.lCount ?? 0
+
+  if (effectivePageN === 1) {
+    // Page 1: BOTH U-shape and L-shape allowed.
+    // At most 1 U-shape and 1 L-shape on Page 1!
+    if (uCount === 0 && hasImages && story.layoutIntent === 'u_shape' && span >= 2) return 'u_shape'
+    if (lCount === 0 && story.layoutIntent === 'l_shape' && span >= 2) return 'l_shape'
+    if (hasImages && story.shape === 'circle' && span >= 2) return 'inset'
+    return 'none'
   }
-  if (story.layoutIntent === 'l_shape' || story.imageTreatment === ('l_shape' as any)) {
-    if (span >= 2 && story.body.length >= 200) return 'l_shape'
+
+  if (effectivePageN % 2 === 0) {
+    // Even pages (Page 2, Page 4, etc.): ONLY U-shape allowed!
+    // Maximum 1 U-shape per page to prevent repetitive clones!
+    if (uCount === 0 && hasImages && span >= 2 && (story.layoutIntent === 'u_shape' || story.item.images.length > 0)) {
+      return 'u_shape'
+    }
+    return 'none'
   }
-  // Automatically activate L-shape or U-shape for suitable multi-column stories with an image:
-  if (span >= 3 && story.body.length >= 300) {
-    return span === 3 && (story.category === 'movies' || story.category === 'sports' || story.item.n % 2 === 1)
-      ? 'u_shape'
-      : 'l_shape'
-  }
-  if (span === 2 && story.body.length >= 350) {
+
+  // Odd pages >= 3 (Page 3, Page 5, etc.): ONLY L-shape allowed!
+  // L-shape allowed WITH image OR WITHOUT image!
+  // Maximum 1 L-shape per page!
+  if (lCount === 0 && span >= 2 && (story.layoutIntent === 'l_shape' || story.layoutIntent === 'standard' || !story.layoutIntent)) {
     return 'l_shape'
   }
   return 'none'
 }
 
 /** The story's photo wraps text around it in an L-shape, U-shape, or inset circle. */
-const insets = (story: Story, span: number, lead: boolean): boolean =>
-  getStoryWrapMode(story, span, lead) !== 'none'
+const insets = (
+  story: Story,
+  span: number,
+  lead: boolean,
+  pageN?: number,
+  existingCounts?: ExistingPageWrapCounts
+): boolean => getStoryWrapMode(story, span, lead, pageN, existingCounts) !== 'none'
 
 /** Height of the wrap/inset pushing text out from under top. */
-const insetSize = (story: Story, span: number, lead: boolean, setup: PageSetup): number => {
-  const wrap = getStoryWrapMode(story, span, lead)
+const insetSize = (
+  story: Story,
+  span: number,
+  lead: boolean,
+  setup: PageSetup,
+  pageN?: number,
+  existingCounts?: ExistingPageWrapCounts
+): number => {
+  const wrap = getStoryWrapMode(story, span, lead, pageN, existingCounts)
   if (wrap === 'inset') return columnSpan(setup, 1)
   if (wrap === 'l_shape' || wrap === 'u_shape') return columnSpan(setup, 1) * 1.5
   return 0
@@ -1104,8 +1523,7 @@ function fitHeadline(story: Story, span: number, lead: boolean, ctx: BuildContex
     return { ...c, size, lines, fill, score }
   })
   const best = choices.reduce((a, b) => (b.score > a.score ? b : a))
-  const centred = best.lines === 1
-  return { eyebrow: best.eyebrow, main: best.main, size: best.size, style: centred ? { ...style, align: 'center' } : style }
+  return { eyebrow: best.eyebrow, main: best.main, size: best.size, style: { ...style, align: 'center' } }
 }
 
 /**
@@ -1123,8 +1541,11 @@ function header(story: Story, span: number, lead: boolean, ctx: BuildContext, _k
   const accent = story.accent === 'strap' && !showDeck ? 'rule' : story.accent
   if (accent === 'rule') s.bar(color, Math.max(2, Math.round(ACCENT_RULE * ctx.scale)))
   if (story.tag) s.tag(story.tag, tagStyle(ctx), 'tag')
-  const inset = insets(story, span, lead)
-  const photoFirst = photo && !inset && story.photoFirst && story.item.images.length > 0
+  const isWrap =
+    photo &&
+    story.item.images.length > 0 &&
+    (story.layoutIntent === 'u_shape' || story.layoutIntent === 'l_shape' || story.shape === 'circle' || insets(story, span, lead))
+  const photoFirst = photo && !isWrap && story.photoFirst && story.item.images.length > 0
   if (photoFirst) s.images(story.item.images, lead)
   const { eyebrow, main, size, style: mainStyle } = fitHeadline(story, span, lead, ctx)
   story.eyebrow = eyebrow
@@ -1136,21 +1557,18 @@ function header(story: Story, span: number, lead: boolean, ctx: BuildContext, _k
       ...ctx.styles.kicker,
       fontSize: Math.max(12, Math.round(14 * ctx.scale)),
       color: story.accent === 'label' ? color : LABEL_NEUTRAL,
-      bold: true
+      bold: true,
+      align: 'center'
     }
     s.tag(eyebrow, kickerStyle, 'kicker')
   }
 
-  const categoryColor = CATEGORY_COLOR[story.category]
-  const isHardGeneral = story.category === 'general' && story.importance < BREAKING_IMPORTANCE
-  const editorialHeadlineColor = (lead || story.tier >= 2 || story.importance >= 7 || story.accent === 'label') && !isHardGeneral
-    ? (categoryColor ?? '#111111')
-    : '#111111'
-
   let appliedHeadlineStyle: TextStyle = {
     ...mainStyle,
+    align: 'center',
     fontSize: size,
-    color: mainStyle.color && mainStyle.color !== '#111111' ? mainStyle.color : editorialHeadlineColor
+    color: '#111111',
+    fill: null
   }
   if (accent === 'reverse_banner') {
     const bannerFill = story.importance >= BREAKING_IMPORTANCE
@@ -1164,16 +1582,11 @@ function header(story: Story, span: number, lead: boolean, ctx: BuildContext, _k
             : (CATEGORY_COLOR[story.category] || ART_DIRECTOR_PALETTE.breakingRed)
     appliedHeadlineStyle = {
       ...appliedHeadlineStyle,
+      align: 'center',
       fill: bannerFill,
       color: ART_DIRECTOR_PALETTE.white,
-      padding: Math.max(4, Math.round(6 * ctx.scale))
-    }
-  } else if (accent === 'highlight') {
-    appliedHeadlineStyle = {
-      ...appliedHeadlineStyle,
-      fill: CATEGORY_TINT[story.category] ?? '#f8fafc',
-      color: editorialHeadlineColor !== '#111111' ? editorialHeadlineColor : (categoryColor ?? '#111111'),
-      padding: Math.max(4, Math.round(6 * ctx.scale))
+      lineHeight: Math.max(appliedHeadlineStyle.lineHeight || 1.2, 1.25),
+      padding: Math.max(10, Math.round(14 * ctx.scale))
     }
   }
 
@@ -1189,7 +1602,7 @@ function header(story: Story, span: number, lead: boolean, ctx: BuildContext, _k
     s.gap(DECK_GAP)
   }
   if (!photo) return part()
-  if (story.item.images.length > 0 && !photoFirst && !inset) s.images(story.item.images, lead)
+  if (story.item.images.length > 0 && !photoFirst && !isWrap) s.images(story.item.images, lead)
   if (lead && story.highlights.length) s.text('body', bullets(story.highlights), highlightsStyle(ctx.styles.body), 'highlights')
   return part()
 }
@@ -1207,28 +1620,74 @@ function continuationHeader(story: Story, span: number, fromPage: number, ctx: B
 }
 
 /** An inset portrait goes with the text under the story's own headline, not under a "continued" heading. */
-const wrapsUnder = (top: Part, story: Story, span: number, lead: boolean): boolean =>
-  insets(story, span, lead) && !top.blocks.some((b) => b.type === 'image' || b.story?.role === 'jump')
+const wrapsUnder = (
+  top: Part,
+  story: Story,
+  span: number,
+  lead: boolean,
+  pageN?: number,
+  existingCounts?: ExistingPageWrapCounts
+): boolean =>
+  insets(story, span, lead, pageN, existingCounts) && !top.blocks.some((b) => b.type === 'image' || b.story?.role === 'jump')
 
 /** `text` under `top`; under the story's own top the text opens with the small title run in (not part of `text`). */
-function withBody(top: Part, story: Story, text: string, span: number, lead: boolean, ctx: BuildContext, jump?: string): Part {
+function withBody(
+  top: Part,
+  story: Story,
+  text: string,
+  span: number,
+  lead: boolean,
+  ctx: BuildContext,
+  jump?: string,
+  pageN?: number,
+  existingCounts?: ExistingPageWrapCounts
+): Part {
   const s = stacker(story, lead, span, ctx, top)
   const open = runIn(story, top)
   const all = open + text
-  const rest = wrapsUnder(top, story, span, lead)
-    ? s.inset(story.item.images[0]!, all, { ...bodyStyle(ctx, span - 1, story), runIn: open.length })
-    : all
-  const style = { ...bodyStyle(ctx, span, story, lead && !open), runIn: rest === all ? open.length : 0 }
+  const isContinuation = top.blocks.some((b) => b.story?.role === 'jump')
+  const wrapMode = wrapsUnder(top, story, span, lead, pageN, existingCounts)
+    ? getStoryWrapMode(story, span, lead, pageN, existingCounts)
+    : 'none'
+  let rest = all
+  if (wrapMode === 'inset') {
+    rest = s.inset(story.item.images[0]!, all, { ...bodyStyle(ctx, span - 1, story), runIn: open.length })
+  } else if (wrapMode === 'l_shape') {
+    if (story.item.images.length > 0) {
+      rest = s.lShape(story.item.images[0]!, all, 1)
+    } else {
+      rest = s.lShapeText(all, 1)
+    }
+  } else if (wrapMode === 'u_shape') {
+    rest = s.uShape(story.item.images[0]!, all)
+  } else if (story.hasBullets && !isContinuation) {
+    if (!top.blocks.some((b) => b.type === 'image') && story.item.images.length > 0) {
+      s.images(story.item.images, lead)
+    }
+    rest = s.bulletList(all)
+  } else if (!isContinuation && !top.blocks.some((b) => b.type === 'image') && story.item.images.length > 0) {
+    s.images(story.item.images, lead)
+  }
+  const isWrappedContinuation = rest !== all
+  const style = {
+    ...bodyStyle(ctx, span, story, lead && !open),
+    runIn: rest === all ? open.length : 0,
+    indent: isWrappedContinuation ? 0 : ctx.styles.body.indent
+  }
   if (rest && jump) {
     s.text('body', rest, style, 'body')
-    s.text('section', jump, jumpStyle(ctx, 'center'), 'jump')
-    return s.part()
+    s.text('section', jump, jumpStyle(ctx, 'right'), 'jump')
+    const p = s.part()
+    p.wrapMode = wrapMode
+    return p
   }
   if (rest) s.text('body', rest, style, 'body')
   if (jump) {
-    s.text('section', jump, jumpStyle(ctx, 'center'), 'jump')
+    s.text('section', jump, jumpStyle(ctx, 'right'), 'jump')
   }
-  return s.part()
+  const p = s.part()
+  p.wrapMode = wrapMode
+  return p
 }
 
 /** Where a story part goes: page, top-left column and y, and how many columns wide. */
@@ -1246,6 +1705,8 @@ interface Sheet {
   isNew: boolean
   tops: number[]
   blocks: Block[]
+  uShapeCount?: number
+  lShapeCount?: number
 }
 
 export interface LayoutGeometryIssues {
@@ -1313,6 +1774,7 @@ export async function designNews(
   const pick = (key: string): number => hash(`${stories[0]!.item.id}|${stories[0]!.headline}|${run}|${key}`)
   stories.forEach((s, i) => (s.photoFirst = i > 0 && s.item.images.length > 0 && pick(s.item.id) % 3 === 0))
   assignTiers(stories)
+  applyEditorialArtDirection(stories, setup.columns, run)
 
   const memory = useAiMemory.getState()
   const styles = roleStyles(setup, memory)
@@ -1332,7 +1794,8 @@ export async function designNews(
   ])
   // A circle is only for one person's portrait: the photo must show exactly one face. The lead is never one.
   for (const [i, s] of stories.entries()) {
-    if (s.shape === 'circle' && (i === 0 || photoInfo(s.item.images[0]!)?.faces.length !== 1)) s.shape = 'rectangle'
+    const info = s.item.images[0] ? photoInfo(s.item.images[0]) : null
+    if (s.shape === 'circle' && (i === 0 || (info && info.faces.length > 1))) s.shape = 'rectangle'
   }
   const { margins, columns, gutter } = setup
   const colW = (setup.width - margins.left - margins.right - gutter * (columns - 1)) / columns
@@ -1344,22 +1807,34 @@ export async function designNews(
   const spanChoices = [...new Set([restSpan, 3, 4])].filter((s) => s >= restSpan && s <= columns)
   const jumpH = measureText(jumpTo(99), jumpStyle(ctx, 'right'), columnSpan(setup, restSpan))
 
+  const headerConfig = useHeaderStore.getState().config
+  const mastheadH = headerConfig.enabled ? Math.round(MASTHEAD_HEIGHT * ctx.scale) : 0
+  const folioH = headerConfig.enabled ? Math.round(FOLIO_HEIGHT * ctx.scale) : 0
+  const frontTop = margins.top + mastheadH
+  const insideTop = margins.top + folioH
+
+  const isBatchDesign = !steps.clip && !steps.inside
   const firstEmpty = doc0.pages.findIndex((p) => p.blocks.length === 0)
   const freePages = firstEmpty < 0 ? [] : doc0.pages.slice(firstEmpty).filter((p) => p.blocks.length === 0)
   const sheets: Sheet[] = []
   let newPages = 0
   const nextPageN = (): number => {
+    if (isBatchDesign) return sheets.length + 1
     const existing = freePages[sheets.length]
     return existing ? doc0.pages.indexOf(existing) + 1 : doc0.pages.length + newPages + 1
   }
   const openSheet = (): Sheet => {
-    const existing = freePages[sheets.length]
+    const pageN = nextPageN()
+    const existing = isBatchDesign ? doc0.pages[sheets.length] : freePages[sheets.length]
+    const startTop = pageN === 1 ? frontTop : insideTop
     const sheet: Sheet = {
       pageId: existing?.id ?? newPage().id,
-      pageN: nextPageN(),
+      pageN,
       isNew: !existing,
-      tops: Array.from({ length: columns }, () => margins.top),
-      blocks: []
+      tops: Array.from({ length: columns }, () => startTop),
+      blocks: [],
+      uShapeCount: 0,
+      lShapeCount: 0
     }
     if (!existing) newPages++
     sheets.push(sheet)
@@ -1371,7 +1846,7 @@ export async function designNews(
    * narrower than the narrowest story: nothing could ever fill it.
    */
   const leavesSliver = (sheet: Sheet, col: number, span: number, y: number): boolean => {
-    const open = (c: number): boolean => sheet.tops[c]! + STORY_GAP <= y + 1 || sheet.tops[c] === margins.top
+    const open = (c: number): boolean => sheet.tops[c]! + STORY_GAP <= y + 1 || sheet.tops[c] === (sheet.pageN === 1 ? frontTop : insideTop)
     let left = 0
     while (col - left - 1 >= 0 && open(col - left - 1)) left++
     let right = 0
@@ -1394,13 +1869,29 @@ export async function designNews(
 
   if (steps.clip) {
     const pageN = doc0.pages.findIndex((p) => p.id === steps.clip!.pageId) + 1
-    sheets.push({ pageId: steps.clip.pageId, pageN, isNew: false, tops: Array.from({ length: columns }, () => margins.top), blocks: [] })
+    sheets.push({ pageId: steps.clip.pageId, pageN, isNew: false, tops: Array.from({ length: columns }, () => margins.top), blocks: [], uShapeCount: 0, lShapeCount: 0 })
   } else openSheet()
   const put = (part: Part, spot: Spot): void => {
     const groupId = part.blocks.length > 1 ? uid('g') : null
     const x = colX(spot.slot.col)
-    for (const b of part.blocks) spot.sheet.blocks.push({ ...b, x: x + b.x, y: Math.round(b.y + spot.slot.y), groupId })
-    for (let c = spot.slot.col; c < spot.slot.col + spot.span; c++) spot.sheet.tops[c] = spot.slot.y + part.height
+    const maxAvailable = bottom - spot.slot.y
+    for (const b of part.blocks) {
+      const blockY = Math.round(b.y + spot.slot.y)
+      let blockH = b.h
+      if (blockY + blockH > bottom) {
+        blockH = Math.max(20, bottom - blockY)
+      }
+      spot.sheet.blocks.push({ ...b, x: x + b.x, y: blockY, h: blockH, groupId })
+    }
+    const safePartH = Math.min(part.height, maxAvailable)
+    for (let c = spot.slot.col; c < spot.slot.col + spot.span; c++) spot.sheet.tops[c] = spot.slot.y + safePartH
+
+    // Track shapes placed on this sheet so no page has duplicate/repetitive shapes:
+    if (part.wrapMode === 'u_shape') {
+      spot.sheet.uShapeCount = (spot.sheet.uShapeCount ?? 0) + 1
+    } else if (part.wrapMode === 'l_shape') {
+      spot.sheet.lShapeCount = (spot.sheet.lShapeCount ?? 0) + 1
+    }
   }
   const onNewSheet = (span: number, h: number): Spot => {
     const sheet = openSheet()
@@ -1411,11 +1902,16 @@ export async function designNews(
    * Highest free spot on the earliest page (from `first` on) where `height(span)` fits,
    * trying every width in `spans` — so later stories fill the gaps left on earlier pages.
    */
-  const bestSpot = (spans: number[], height: (span: number) => number, first = 0, last = sheets.length): Spot | null => {
+  const bestSpot = (
+    spans: number[],
+    height: (span: number, sheet: Sheet) => number,
+    first = 0,
+    last = sheets.length
+  ): Spot | null => {
     for (const sheet of sheets.slice(first, last)) {
       let best: Spot | null = null
       for (const span of spans) {
-        const slot = findSlot(sheet, span, height(span))
+        const slot = findSlot(sheet, span, height(span, sheet))
         const better = slot && (!best || slot.y < best.slot.y - 1 || (Math.abs(slot.y - best.slot.y) <= 1 && best.slot.sliver && !slot.sliver))
         if (better) best = { sheet, slot, span }
       }
@@ -1478,8 +1974,37 @@ export async function designNews(
   const minStart = Math.max(MIN_BODY, START_LINES * styles.body.fontSize * styles.body.lineHeight)
   const lineH = styles.body.fontSize * styles.body.lineHeight
   /** Text an inset portrait pushes out from under `top`, as full-width height: one column of its height, plus line rounding. */
-  const insetCost = (top: Part, story: Story, span: number, lead: boolean): number =>
-    wrapsUnder(top, story, span, lead) ? columnSpan(setup, 1) / span + INNER_GAP + 2 * lineH : 0
+  const insetCost = (top: Part, story: Story, span: number, lead: boolean, pageN?: number, existingCounts?: ExistingPageWrapCounts): number =>
+    wrapsUnder(top, story, span, lead, pageN, existingCounts) ? columnSpan(setup, 1) / span + INNER_GAP + 2 * lineH : 0
+
+  /** Height of direct image placed in withBody when not wrapped and not a continuation. */
+  const directImageCost = (top: Part, story: Story, span: number, pageN?: number, existingCounts?: ExistingPageWrapCounts): number => {
+    const isContinuation = top.blocks.some((b) => b.story?.role === 'jump')
+    if (isContinuation || top.blocks.some((b) => b.type === 'image') || story.item.images.length === 0) return 0
+    if (wrapsUnder(top, story, span, false, pageN, existingCounts)) return 0
+    const assetId = story.item.images[0]!
+    const asset = useDocument.getState().assets[assetId]
+    const natural = asset?.w && asset.h ? asset.h / asset.w : 0.66
+    const w = columnSpan(setup, span)
+    return Math.round(Math.min(w * 1.2, Math.max(w * 0.45, w * natural))) + INNER_GAP
+  }
+
+  /** Height of bullets box placed in withBody when story has bullets and not a continuation. */
+  const bulletsBoxCost = (top: Part, story: Story, span: number): number => {
+    const isContinuation = top.blocks.some((b) => b.story?.role === 'jump')
+    if (isContinuation || !story.hasBullets) return 0
+    const bulletPoints = extractStoryBullets(story)
+    if (!bulletPoints.length) return 0
+    const bulletsText = bullets(bulletPoints)
+    const boxStyle: TextStyle = {
+      ...highlightsStyle(styles.body),
+      padding: 10,
+      lineHeight: 1.45,
+      paragraphSpacing: 6
+    }
+    const w = columnSpan(setup, span)
+    return measureText(bulletsText, boxStyle, w) + Math.max(4, styles.body.paragraphSpacing || 4) + INNER_GAP
+  }
 
   /**
    * Places `body` under `makeHead(span)` on the earliest page (from `first` on) that has room:
@@ -1490,31 +2015,67 @@ export async function designNews(
     const estimate = bodyEstimate(body)
     const heads = new Map<number, Part>()
     const headAt = (span: number): Part => heads.get(span) ?? heads.set(span, makeHead(span)).get(span)!
-    const wholes = new Map<number, Part | null>()
-    const wholeAt = (span: number): Part | null => {
-      if (!wholes.has(span)) {
+
+    const countSheetShapes = (sh?: Sheet): ExistingPageWrapCounts => ({
+      uCount: sh?.uShapeCount ?? 0,
+      lCount: sh?.lShapeCount ?? 0
+    })
+
+    const wholes = new Map<string, Part | null>()
+    const wholeAt = (span: number, targetSheet?: Sheet): Part | null => {
+      const sh = targetSheet ?? sheets[first] ?? sheets[0]!
+      const counts = countSheetShapes(sh)
+      const key = `${span}:${sh.pageN}:${counts.uCount}:${counts.lCount}`
+      if (!wholes.has(key)) {
         const short = headAt(span).height + estimate(span) <= contentH * 1.15
-        wholes.set(span, short ? withBody(headAt(span), story, body, span, lead, ctx) : null)
+        wholes.set(
+          key,
+          short ? withBody(headAt(span), story, body, span, lead, ctx, undefined, sh.pageN, counts) : null
+        )
       }
-      return wholes.get(span)!
+      return wholes.get(key)!
     }
 
-    const wholeH = (span: number): number => wholeAt(span)?.height ?? Infinity
-    const startNeed = (span: number): number => headAt(span).height + INNER_GAP + minStart + INNER_GAP + jumpH
+    const wholeH = (span: number, targetSheet?: Sheet): number => wholeAt(span, targetSheet)?.height ?? Infinity
+    const startNeed = (span: number, targetSheet?: Sheet): number => {
+      const sh = targetSheet ?? sheets[first] ?? sheets[0]!
+      const counts = countSheetShapes(sh)
+      return (
+        headAt(span).height +
+        INNER_GAP +
+        minStart +
+        INNER_GAP +
+        jumpH +
+        directImageCost(headAt(span), story, span, sh.pageN, counts) +
+        bulletsBoxCost(headAt(span), story, span)
+      )
+    }
+
     let found: Spot | null = null
     let whole = false
     for (let i = first; i < sheets.length && !found; i++) {
-      found = bestSpot(spans, wholeH, i, i + 1)
+      const sh = sheets[i]!
+      found = bestSpot(spans, (sp) => wholeH(sp, sh), i, i + 1)
       whole = found !== null
-      found ??= bestSpot(spans, startNeed, i, i + 1)
+      found ??= bestSpot(spans, (sp) => startNeed(sp, sh), i, i + 1)
     }
     if (!found) {
-      const fitsPage = spans.find((span) => wholeH(span) <= contentH)
+      const nextN = nextPageN()
+      const dummySheet: Sheet = {
+        pageId: '',
+        pageN: nextN,
+        isNew: true,
+        tops: Array.from({ length: columns }, () => (nextN === 1 ? frontTop : insideTop)),
+        blocks: [],
+        uShapeCount: 0,
+        lShapeCount: 0
+      }
+      const fitsPage = spans.find((span) => wholeH(span, dummySheet) <= contentH)
       whole = fitsPage !== undefined
-      found = whole ? onNewSheet(fitsPage!, wholeH(fitsPage!)) : onNewSheet(spans[0]!, startNeed(spans[0]!))
+      found = whole ? onNewSheet(fitsPage!, wholeH(fitsPage!, dummySheet)) : onNewSheet(spans[0]!, startNeed(spans[0]!, dummySheet))
     }
     if (whole) {
-      put(wholeAt(found.span)!, found)
+      put(wholeAt(found.span, found.sheet)!, found)
       return found.sheet
     }
 
@@ -1529,7 +2090,10 @@ export async function designNews(
       // The small title runs in before the text under the story's own top; withBody prints it again.
       const open = runIn(story, top)
       const style = { ...bodyStyle(ctx, span, story, lead && top === head && !open), runIn: open.length }
-      const room = bottom - spot.slot.y - top.height - INNER_GAP - insetCost(top, story, span, lead && top === head)
+      const counts = countSheetShapes(spot.sheet)
+      const imgCost = directImageCost(top, story, span, spot.sheet.pageN, counts)
+      const bCost = bulletsBoxCost(top, story, span)
+      const room = bottom - spot.slot.y - top.height - INNER_GAP - insetCost(top, story, span, lead && top === head, spot.sheet.pageN, counts) - imgCost - bCost
       const mayFit = estimate(span) * (rest.length / body.length) < room * 1.2
       let [now, later] = mayFit ? splitToFit(open + rest, style, w, room) : ['', open + rest]
       if (later) [now, later] = splitWithJump(open + rest, style, w, room, ctx)
@@ -1537,13 +2101,13 @@ export async function designNews(
       else [now, later] = ['', rest]
       if (!now && spot.slot.y > margins.top) {
         // The text needs more room than estimated: this part goes to the next page with room.
-        const need = top.height + INNER_GAP + minStart + INNER_GAP + jumpH
+        const need = top.height + INNER_GAP + minStart + INNER_GAP + jumpH + imgCost + bCost
         spot = bestSpot([span], () => need, sheets.indexOf(spot.sheet) + 1) ?? onNewSheet(span, need)
         continue
       }
       if (!now) {
         // A full page still couldn't start this frame: keep the story (never drop it) but cut at a word.
-        const pageRoom = bottom - margins.top - top.height - INNER_GAP - insetCost(top, story, span, lead && top === head)
+        const pageRoom = bottom - margins.top - top.height - INNER_GAP - insetCost(top, story, span, lead && top === head, spot.sheet.pageN, counts) - imgCost - bCost
         ;[now, later] = splitToFit(open + rest, style, w, Math.max(minStart, pageRoom))
         if (now.length > open.length) now = now.slice(open.length)
         else [now, later] = [rest, '']
@@ -1553,7 +2117,7 @@ export async function designNews(
       const need = nextTop.height + INNER_GAP + minStart + INNER_GAP + jumpH
       const following = later ? bestSpot([span], () => need, sheets.indexOf(spot.sheet) + 1) : null
       const jump = later ? jumpTo(following?.sheet.pageN ?? nextPageN()) : undefined
-      put(withBody(top, story, now, span, lead && top === head, ctx, jump), spot)
+      put(withBody(top, story, now, span, lead && top === head, ctx, jump, spot.sheet.pageN, counts), spot)
       if (!later) break
       if (top === head) continued++
       spot = following ?? onNewSheet(span, need)
@@ -1572,7 +2136,7 @@ export async function designNews(
   const storyBoxes = (sheet: Sheet): StoryBox[] => {
     const byId = new Map<string, StoryBox>()
     for (const b of sheet.blocks) {
-      if (!b.story || b.story.role === 'panel') continue
+      if (!b.story || b.story.role === 'panel' || b.story.newsId === '__masthead__' || b.story.newsId?.startsWith('__folio_')) continue
       const m = byId.get(b.story.newsId) ?? { blocks: [], y0: Infinity, y1: -Infinity, x0: Infinity, x1: -Infinity, c0: 0, c1: 0 }
       m.blocks.push(b)
       m.y0 = Math.min(m.y0, b.y)
@@ -1595,37 +2159,86 @@ export async function designNews(
    */
   const addPanels = (sheet: Sheet): void => {
     const boxes = storyBoxes(sheet)
-    const maxContentY = Math.max(margins.top, ...boxes.map((b) => b.y1))
-    const overlapX = (a: StoryBox, b: StoryBox): boolean => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1
-    const overlapY = (a: StoryBox, b: StoryBox): boolean => a.y0 < b.y1 - 1 && b.y0 < a.y1 - 1
-    const panels = boxes.map((box) => {
-      const above = boxes.filter((other) => other !== box && overlapX(box, other) && other.y1 <= box.y0 + 1)
-      const below = boxes.filter((other) => other !== box && overlapX(box, other) && other.y0 >= box.y1 - 1)
-      const left = boxes.filter((other) => other !== box && overlapY(box, other) && other.x1 <= box.x0 + 1)
-      const right = boxes.filter((other) => other !== box && overlapY(box, other) && other.x0 >= box.x1 - 1)
-      const previous = Math.max(margins.top, ...above.map((other) => other.y1))
-      const next = Math.min(bottom, ...below.map((other) => other.y0))
-      const previousX = Math.max(margins.left, ...left.map((other) => other.x1))
-      const nextX = Math.min(setup.width - margins.right, ...right.map((other) => other.x0))
-      const y0 = above.length ? Math.round((previous + box.y0) / 2) : margins.top
-      const y1 = below.length
-        ? Math.round((box.y1 + next) / 2)
-        : bottom - box.y1 < FOOT_SLACK * 3
-          ? bottom
-          : Math.min(bottom, Math.round(Math.max(box.y1 + INNER_GAP, maxContentY + INNER_GAP)))
-      const x0 = left.length ? Math.round((previousX + box.x0) / 2) : margins.left
-      const x1 = right.length ? Math.round((box.x1 + nextX) / 2) : setup.width - margins.right
-      const ref = box.blocks[0]!.story!
-      return {
-        ...makeShape('rect', setup, { x: x0, y: y0, layerId: ctx.layerId }),
-        w: Math.max(1, x1 - x0),
-        h: Math.max(1, y1 - y0),
-        fill: null,
-        stroke: RULE_COLOR,
-        strokeWidth: 1,
-        story: { ...ref, role: 'panel' as const }
+
+    // User requirement:
+    // Exactly at most 2 news stories per page receive soft pastel background color.
+    // ALL remaining news stories on that page must remain clean white paper (fill: null)!
+    // Colors:
+    // Page 1 (odd): Light Blue (#eaf2f8) & Light Green (#edf7ee)
+    // Page 2 (even): Light Cream (#faf2e6) & Light Pink (#fdf0f2)
+    // Page 3 (odd): Light Blue (#eaf2f8) & Light Green (#edf7ee)
+    // Page 4 (even): Light Cream (#faf2e6) & Light Pink (#fdf0f2)
+    const nonLeadBoxes = boxes.filter((b) => !b.blocks[0]?.story?.lead)
+    const candidates = nonLeadBoxes.length ? nonLeadBoxes : boxes
+    const isSingleReverseLead =
+      boxes.length === 1 &&
+      boxes[0]?.blocks[0]?.story?.lead &&
+      storyById.get(boxes[0]?.blocks[0]?.story?.newsId ?? '')?.accent === 'reverse_banner'
+
+    const targetBoxCount = isSingleReverseLead ? 0 : Math.min(2, candidates.length)
+
+    const preferredIds: string[] = []
+    for (const box of candidates) {
+      const ref = box.blocks[0]?.story
+      if (!ref) continue
+      const storyObj = storyById.get(ref.newsId)
+      if (storyObj && (storyObj.accent === 'highlight' || storyObj.composition === 'sidebar' || storyObj.layoutIntent === 'boxed')) {
+        if (!preferredIds.includes(ref.newsId)) preferredIds.push(ref.newsId)
       }
+    }
+
+    for (const box of candidates) {
+      if (preferredIds.length >= targetBoxCount) break
+      const id = box.blocks[0]?.story?.newsId
+      if (id && !preferredIds.includes(id)) {
+        preferredIds.push(id)
+      }
+    }
+
+    // STRICT CAP: exactly at most 2 stories per page!
+    const boxedNewsIds = preferredIds.slice(0, targetBoxCount)
+    const pageN = Math.max(1, sheet.pageN || 1)
+    const isOddPage = pageN % 2 === 1
+    const pageTints = isOddPage
+      ? [NEWSPAPER_PASTEL_TINTS.lightBlue, NEWSPAPER_PASTEL_TINTS.lightGreen]
+      : [NEWSPAPER_PASTEL_TINTS.lightCream, NEWSPAPER_PASTEL_TINTS.lightPink]
+
+    const boxedNewsTints = new Map<string, string>()
+    boxedNewsIds.forEach((id, k) => {
+      boxedNewsTints.set(id, pageTints[k % pageTints.length]!)
     })
+
+    const sheetTop = sheet.pageN === 1 ? frontTop : insideTop
+    const panels = boxes
+      .filter((box) => {
+        const ref = box.blocks[0]?.story
+        return ref && boxedNewsTints.has(ref.newsId)
+      })
+      .map((box) => {
+        const ref = box.blocks[0]!.story!
+        const storyObj = storyById.get(ref.newsId)
+        const assignedTint = boxedNewsTints.get(ref.newsId)!
+        const strokeColor = PASTEL_BORDER_COLORS[assignedTint] ?? (storyObj ? (CATEGORY_COLOR[storyObj.category] ?? '#93c5fd') : '#93c5fd')
+        const pad = 4
+        const x = Math.max(margins.left, box.x0 - pad)
+        const y = Math.max(sheetTop, box.y0 - pad)
+        const w = Math.min(setup.width - margins.right - x, (box.x1 - box.x0) + 2 * pad)
+        const isNearBottom = bottom - box.y1 < 60
+        const h = isNearBottom
+          ? Math.max((box.y1 - box.y0) + 2 * pad, bottom - y)
+          : (box.y1 - box.y0) + 2 * pad
+
+        return {
+          ...makeShape('rounded', setup, { x, y, layerId: ctx.layerId }),
+          w: Math.round(w),
+          h: Math.round(h),
+          radius: 4,
+          fill: assignedTint,
+          stroke: strokeColor,
+          strokeWidth: 1.5,
+          story: { ...ref, role: 'panel' as const }
+        }
+      })
     sheet.blocks = [...panels, ...sheet.blocks.filter((block) => block.story?.role !== 'panel')]
   }
   const shift = (box: StoryBox, dy: number): void => {
@@ -1705,7 +2318,7 @@ export async function designNews(
     /** The story cut to `room` at `slot` on the front page. Returns the height used, or null if not even its opening fits. */
     const frontPiece = (story: Story, span: number, lead: boolean, slot: Spot['slot'], room: number): number | null => {
       const head = header(story, span, lead, ctx, false)
-      const whole = withBody(head, story, story.body, span, lead, ctx)
+      const whole = withBody(head, story, story.body, span, lead, ctx, undefined, 1)
       if (whole.height <= room) {
         put(whole, { sheet: front, slot, span })
         return whole.height
@@ -1717,9 +2330,9 @@ export async function designNews(
       const cut = (fit: number): [Part | null, string] => {
         const [now, later] = splitWithJump(open + story.body, style, columnSpan(setup, span), fit, ctx)
         const mine = now.slice(open.length)
-        return [mine ? withBody(head, story, mine, span, lead, ctx, later ? jumpTo(0) : undefined) : null, later]
+        return [mine ? withBody(head, story, mine, span, lead, ctx, later ? jumpTo(0) : undefined, 1) : null, later]
       }
-      let fit = bodyRoom - insetCost(head, story, span, lead)
+      let fit = bodyRoom - insetCost(head, story, span, lead, 1)
       let [part, later] = cut(fit)
       // An inset portrait holds less text beside it than estimated: a line less until the story fits.
       while (part && part.height > room && fit > lineH) [part, later] = cut((fit -= lineH))
@@ -1823,7 +2436,7 @@ export async function designNews(
       /** Centred "(continued on page N)" line when text is left; returns the bottom. */
       const jumpAt = (x: number, y: number, w: number): number => {
         if (!rest) return y
-        const style = jumpStyle(ctx, 'center')
+        const style = jumpStyle(ctx, 'right')
         const b: TextBlock = { ...makeText('section', setup, at, jumpTo(0)), style }
         add(b, x, y + INNER_GAP, w, jumpH, 'jump')
         jumpId = b.id
@@ -1868,29 +2481,18 @@ export async function designNews(
       const fullText = (y: number, drop: boolean): number => lastFrame(0, y, span, W, room - y, drop)
 
       let height: number
-      if (layout === 'photoTop' && photos.length) {
-        let y = addTop(0)
-        y += photoRow(0, y, W, ratioOf(0.42, 0.62), (room - y) * 0.5) + INNER_GAP
-        height = fullText(highlightsAt(0, y, W), true)
-      } else if (layout === 'photoFirst' && photos.length) {
-        const h = photoRow(0, 0, W, ratioOf(0.4, 0.58), room * 0.42)
-        height = fullText(highlightsAt(0, addTop(h + INNER_GAP), W), true)
-      } else if (layout === 'photoSide' && photos.length) {
+      if (layout === 'photoSide' && photos.length) {
+        // L-Shape layout: Photo down one side, text beside it, and text continuing across full width underneath
         const y0 = addTop(0)
         const photoCols = Math.ceil(span / 2)
         const textCols = span - photoCols
         const xPhoto = mirror ? xOf(textCols) : 0
         const xText = mirror ? 0 : xOf(photoCols)
         const photoW = columnSpan(setup, photoCols)
-        const planned = Math.round(Math.min((room - y0) * 0.7, photoW * ratioOf(0.6, 1.15)))
-        const notes =
-          (story.highlights.length ? measureText(bullets(story.highlights), highlightsStyle(ctx.styles.body), photoW) + INNER_GAP : 0) +
-          (story.caption ? CAPTION_GAP + measureText(story.caption, captionStyle(ctx.styles.body), photoW) : 0)
-        const besideEnd = frame(xText, y0, textCols, columnSpan(setup, textCols), planned + notes, true)
-        // The text beside ends a little short of the planned photo: the photo matches it, so no gap is left.
-        const short = planned + notes - (besideEnd - y0)
-        const h = rest && short > 0 && short < planned * 0.25 ? planned - short : planned
-        const sideEnd = highlightsAt(xPhoto, y0 + photoRow(xPhoto, y0, photoW, Infinity, h) + INNER_GAP, photoW)
+        const textW = columnSpan(setup, textCols)
+        const planned = Math.round(Math.min((room - y0) * 0.55, photoW * ratioOf(0.6, 1.15)))
+        const besideEnd = frame(xText, y0, textCols, textW, planned, true)
+        const sideEnd = highlightsAt(xPhoto, y0 + photoRow(xPhoto, y0, photoW, Infinity, planned) + INNER_GAP, photoW)
         height = fullText(Math.max(sideEnd, besideEnd + INNER_GAP), false)
       } else if (layout === 'columns' && story.highlights.length) {
         const y0 = addTop(0)
@@ -1899,21 +2501,75 @@ export async function designNews(
         const ySide = highlightsAt(xSide, y0, one)
         const sideEnd = lastFrame(xSide, ySide, 1, one, room - ySide, false)
         height = Math.max(mainEnd, sideEnd)
-      } else if (layout === 'columns') {
+      } else if (layout === 'columns' || !photos.length) {
         height = fullText(addTop(0), true)
-      } else {
+      } else if (span >= 3) {
+        // Authentic Broadsheet U-Shape Layout (Default for Lead story with photos):
+        // 1. Headline & Deck across all columns (span)
+        // 2. Photo placed in center columns with edge-to-edge cover fit (no white bars)
+        // 3. News text filled in Left column(s) up to photo height
+        // 4. News text filled in Right column(s) up to photo height
+        // 5. Remaining news text continues across ALL columns underneath the photo!
         const y0 = addTop(0)
-        const midCols = span - 2
-        const midW = columnSpan(setup, midCols)
-        const xMid = xOf(1)
-        const xRight = xOf(span - 1)
-        const yLeft = open ? y0 : dateline(0, y0, one)
-        const leftEnd = frame(0, yLeft, 1, one, room - yLeft, true)
-        let yMid = y0
-        if (photos.length) yMid += photoRow(xMid, yMid, midW, ratioOf(0.4, 0.65), room) + INNER_GAP
-        const midEnd = frame(xMid, yMid, midCols, midW, room - yMid, false)
-        const rightEnd = lastFrame(xRight, y0, 1, one, room - y0, false)
-        height = Math.max(leftEnd, midEnd, rightEnd, yMid - INNER_GAP)
+        const imgCols = span >= 6 ? 2 : span >= 4 ? 2 : 1
+        const sideCols = Math.max(1, Math.floor((span - imgCols) / 2))
+        const leftCols = sideCols
+        const rightCols = Math.max(1, span - imgCols - leftCols)
+
+        const leftW = columnSpan(setup, leftCols)
+        const imgW = columnSpan(setup, imgCols)
+        const rightW = columnSpan(setup, rightCols)
+        const xLeft = 0
+        const xImg = xOf(leftCols)
+        const xRight = xOf(leftCols + imgCols)
+
+        const asset = useDocument.getState().assets[photos[0]!]
+        const r = asset?.w && asset.h ? asset.h / asset.w : 0.62
+        const maxH = Math.round((room - y0) * 0.45)
+        const imgH = Math.round(Math.min(maxH, Math.max(imgW * 0.55, imgW * r)))
+
+        // Add centered photo with cover fit (eliminates white side margins completely)
+        add({ ...makeImage(setup, at, photos[0]!, asset?.w ?? 0, asset?.h ?? 0, 'cover'), shape: story.shape ?? 'rectangle' }, xImg, y0, imgW, imgH, 'image')
+
+        let photoTotalH = imgH
+        if (story.caption) {
+          const capStyle = captionStyle(ctx.styles.body)
+          const ch = measureText(story.caption, capStyle, imgW)
+          add({ ...makeText('caption', setup, at, story.caption), style: capStyle }, xImg, y0 + imgH + CAPTION_GAP, imgW, ch, 'caption')
+          photoTotalH = imgH + CAPTION_GAP + ch
+        }
+
+        // Left column(s) news text
+        const yLeft = open ? y0 : dateline(0, y0, leftW)
+        const leftMaxH = Math.max(minBody, photoTotalH - (yLeft - y0))
+        const leftStyle = bodyStyle(ctx, leftCols, story, true)
+        const [leftText, restAfterLeft] = splitToFit(open + rest, leftStyle, leftW, leftMaxH)
+        let lh = 0
+        if (leftText && leftText.length > open.length) {
+          lh = measureText(leftText, leftStyle, leftW)
+          add({ ...makeText('body', setup, at, leftText), style: leftStyle }, xLeft, yLeft, leftW, lh, 'body')
+          rest = restAfterLeft
+          open = ''
+        }
+
+        // Right column(s) news text
+        const rightStyle = bodyStyle(ctx, rightCols, story, false)
+        const [rightText, restAfterRight] = splitToFit(rest, rightStyle, rightW, photoTotalH)
+        let rh = 0
+        if (rightText) {
+          rh = measureText(rightText, rightStyle, rightW)
+          add({ ...makeText('body', setup, at, rightText), style: rightStyle }, xRight, y0, rightW, rh, 'body')
+          rest = restAfterRight
+        }
+
+        // Continue remaining text across ALL span columns underneath the photo!
+        const topEnd = Math.max(photoTotalH, lh, rh)
+        const yUnder = y0 + topEnd + INNER_GAP
+        height = fullText(yUnder, false)
+      } else {
+        let y = addTop(0)
+        y += photoRow(0, y, W, ratioOf(0.42, 0.62), (room - y) * 0.5) + INNER_GAP
+        height = fullText(highlightsAt(0, y, W), true)
       }
       put({ blocks, height }, { sheet: front, slot, span })
       if (rest) {
@@ -1948,7 +2604,14 @@ export async function designNews(
     const sharpAt = (l: LeadLayout, span: number): boolean =>
       lead!.item.images.slice(0, 2).every((id) => photoW(l, span) <= photoMaxW(id))
     const fits = leadLayouts(lead!, (l) => photoW(l, leadSpan))
-    const layout = plan?.layout && fits.includes(plan.layout) ? plan.layout : fits[pick('layout') % fits.length]!
+    const layout =
+      lead && lead.layoutIntent === 'u_shape'
+        ? 'classic'
+        : lead && lead.layoutIntent === 'l_shape'
+          ? 'photoSide'
+          : plan?.layout && fits.includes(plan.layout)
+            ? plan.layout
+            : fits[pick('layout') % fits.length]!
     leadArrangement = layout
     if (steps.clip) {
       // One story fills its clip as the editor left it: the text is cut (it continues inside) or the photo grows into spare room.
@@ -1988,7 +2651,7 @@ export async function designNews(
         front.blocks = []
         inside.length = 0
         Object.assign(story, own)
-        let l: LeadLayout | null = null
+        let l: LeadLayout = layout
         let used: number | null
         if (story === lead) {
           l = leadAll.length ? leadAll[(Math.max(0, leadAll.indexOf(layout)) + (k >> 1)) % leadAll.length]! : layout
@@ -2017,13 +2680,25 @@ export async function designNews(
       const best = tried[c.variant % tried.length]!
       const chosen = attempt(best.k)!
       leadArrangement = chosen.l
+      const isSecondary = story !== lead
+      const secondaryIdx = Math.max(0, stories.indexOf(story) - 1)
+      const isBoxed = isSecondary && secondaryIdx < 2
+      const clipTint = isBoxed
+        ? (secondaryIdx === 0
+            ? NEWSPAPER_PASTEL_TINTS.lightBlue
+            : NEWSPAPER_PASTEL_TINTS.lightGreen)
+        : null
+      const panelFill = clipTint
+      const strokeColor = isBoxed
+        ? (PASTEL_BORDER_COLORS[panelFill!] ?? (CATEGORY_COLOR[story.category] ?? '#93c5fd'))
+        : RULE_COLOR
       const panel = {
         ...makeShape('rect', setup, { x: c.x, y: c.y, layerId: ctx.layerId }),
         w: Math.round(c.w),
         h: Math.round(c.h),
-        fill: null,
-        stroke: RULE_COLOR,
-        strokeWidth: 1,
+        fill: panelFill,
+        stroke: strokeColor,
+        strokeWidth: isBoxed ? 1.5 : 1,
         story: { newsId: story.item.id, role: 'panel' as const, lead: story === lead, category: story.category }
       }
       front.blocks = [panel, ...neutralBlocks(chosen.blocks)]
@@ -2046,12 +2721,14 @@ export async function designNews(
           ? false
           : (count <= WIDE_LEAD_STORIES && (!fullWidthPhoto || sharpAt(layout, columns))) ||
             (fullWidthPhoto && sharpAt(layout, columns) && pick('wide') % 3 === 0)
-    const frontSpan = wide ? columns : (editionMode === 'balanced' && columns >= 6 ? Math.round(columns / 2) : leadSpan)
+    const hasOtherUShape = others.some((s) => s.layoutIntent === 'u_shape')
+    const frontSpan = wide ? columns : (editionMode === 'balanced' || hasOtherUShape) && columns >= 6 ? Math.round(columns / 2) : leadSpan
     const leadCol = !wide && pick('side') % 2 === 1 && editionMode !== 'balanced' ? columns - frontSpan : 0
+    const contentHFront = bottom - frontTop
     const leadNeed = header(lead!, frontSpan, true, ctx, false).height + 2 * INNER_GAP + jumpH +
       LEAD_MIN_LINES * styles.body.fontSize * styles.body.lineHeight
-    const leadRoom = count === 1 ? contentH : Math.min(contentH * LEAD_MAX_SHARE, Math.max(contentH * LEAD_SHARE, leadNeed))
-    const leadSlot = { col: leadCol, y: margins.top }
+    const leadRoom = count === 1 ? contentHFront : Math.min(contentHFront * LEAD_MAX_SHARE, Math.max(contentHFront * LEAD_SHARE, leadNeed))
+    const leadSlot = { col: leadCol, y: frontTop }
     const placeLead = (room: number): number | null => {
       const h =
         leadModule(lead!, frontSpan, leadSlot, room, layout, pick('mirror') % 2 === 1) ??
@@ -2071,13 +2748,13 @@ export async function designNews(
           if (span !== step) break
         }
       }
-      const sideStep = editionMode === 'balanced' && columns >= 6 ? Math.round(columns / 2) : restSpan
-      if (leadCol === 0) addStacks(frontSpan, columns, margins.top, sideStep)
-      else addStacks(0, leadCol, margins.top, sideStep)
+      const sideStep = (editionMode === 'balanced' || hasOtherUShape) && columns >= 6 ? Math.round(columns / 2) : restSpan
+      if (leadCol === 0) addStacks(frontSpan, columns, frontTop, sideStep)
+      else addStacks(0, leadCol, frontTop, sideStep)
       // Under a full-width lead, few stories share the width instead of leaving empty columns.
-      const underStep = wide ? Math.max(restSpan, Math.floor(columns / Math.max(1, others.length))) : restSpan
-      if (leadH !== null) addStacks(leadCol, leadCol + frontSpan, margins.top + leadH + STORY_GAP, underStep)
-      else if (wide) addStacks(0, columns, margins.top, underStep)
+      const underStep = wide ? Math.max(hasOtherUShape && columns >= 6 ? 3 : restSpan, Math.floor(columns / Math.max(1, others.length))) : restSpan
+      if (leadH !== null) addStacks(leadCol, leadCol + frontSpan, frontTop + leadH + STORY_GAP, underStep)
+      else if (wide) addStacks(0, columns, frontTop, underStep)
       return stacks
     }
 
@@ -2101,12 +2778,12 @@ export async function designNews(
     /** Height a story needs at least on the front page: headline, photo and a few lines (or all of it, if shorter). */
     const needOf = (story: Story, span: number): number => {
       const head = header(story, span, false, ctx, false)
-      const least = head.height + 2 * INNER_GAP + Math.max(minBody, insetSize(story, span, false, setup)) + jumpH
-      return Math.min(withBody(head, story, story.body, span, false, ctx).height, least)
+      const least = head.height + 2 * INNER_GAP + Math.max(minBody, insetSize(story, span, false, setup, 1)) + jumpH
+      return Math.min(withBody(head, story, story.body, span, false, ctx, undefined, 1).height, least)
     }
     const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0)
     const wholeOf = (story: Story, span: number): number =>
-      withBody(header(story, span, false, ctx, false), story, story.body, span, false, ctx).height
+      withBody(header(story, span, false, ctx, false), story, story.body, span, false, ctx, undefined, 1).height
 
     /**
      * Room per story: each gets what it needs; the rest goes to the stories that continue inside,
@@ -2223,7 +2900,7 @@ export async function designNews(
     const leadCut = inside.some((i) => i.story === lead && i.jumpId)
     if (leadCut && leadH !== null) {
       const trial = arrange(leadH, false)
-      const under = trial.holes.filter((_, si) => trial.stacks[si]!.y > margins.top)
+      const under = trial.holes.filter((_, si) => trial.stacks[si]!.y > frontTop)
       // A line short of the whole hole: text breaks at whole lines, and no story under it should be cut for the lead.
       const grow = (under.length ? Math.min(...under) : 0) - lineH
       if (grow >= 2 * lineH) {
@@ -2231,7 +2908,7 @@ export async function designNews(
         front.tops = saved.tops
         inside.length = saved.inside
         continued = saved.continued
-        leadH = placeLead(Math.min(contentH, leadRoom + grow))
+        leadH = placeLead(Math.min(contentHFront, leadRoom + grow))
         start = trial.assigned
       }
     }
@@ -2330,6 +3007,17 @@ export async function designNews(
       if (!last || room < FOOT_SLACK) continue
       room -= growPhoto(box, room)
       if (room >= FOOT_SLACK) openGaps(boxes, box, room)
+      const remainingRoom = bottom - box.y1
+      if (remainingRoom > 2 && remainingRoom < contentH * 0.45) {
+        const bodyBlock = box.blocks.filter((b): b is TextBlock => b.type === 'text' && b.story?.role === 'body').at(-1)
+        if (bodyBlock && bodyBlock.y + bodyBlock.h >= box.y1 - 10) {
+          const addH = Math.min(remainingRoom, bottom - (bodyBlock.y + bodyBlock.h))
+          if (addH > 0) {
+            bodyBlock.h += addH
+            box.y1 += addH
+          }
+        }
+      }
     }
     const after = storyBoxes(sheet)
     const fits = sheet.blocks.every((b) => !b.story || b.y + b.h <= bottom + 1)
@@ -2378,7 +3066,7 @@ export async function designNews(
       const top = it.isContinuation
         ? continuationHeader(it.story, span, sheet.pageN - 1, ctx)
         : header(it.story, span, false, ctx, false)
-      return withBody(top, it.story, it.text, span, false, ctx)
+      return withBody(top, it.story, it.text, span, false, ctx, undefined, sheet.pageN)
     }
 
     interface CandidateSlot {
@@ -2809,7 +3497,7 @@ export async function designNews(
   const decorate = (sheet: Sheet): void => {
     const boxes = new Map<string, Box>()
     for (const b of sheet.blocks) {
-      if (!b.story) continue
+      if (!b.story || b.story.role === 'panel') continue
       const m = boxes.get(b.story.newsId) ?? { x0: Infinity, y0: Infinity, x1: 0, y1: 0 }
       m.x0 = Math.min(m.x0, b.x)
       m.y0 = Math.min(m.y0, b.y)
@@ -2827,16 +3515,74 @@ export async function designNews(
       stroke: null,
       strokeWidth: 0
     })
-    const list = [...boxes.values()]
+
+    const sheetTop = sheet.pageN === 1 ? frontTop : insideTop
+    const sBoxes = storyBoxes(sheet)
     const rules: Block[] = []
-    for (const m of list) {
-      const below = list.filter((o) => o !== m && o.y0 >= m.y1 && o.x0 < m.x1 - 1 && o.x1 > m.x0 + 1)
-      const beside = list.some((o) => o !== m && o.x0 >= m.x1 && o.y0 < m.y1 - 1 && o.y1 > m.y0 + 1)
-      // The rule sits halfway between the story and the one under it, wherever the gap ended up.
-      const next = Math.min(m.y1 + STORY_GAP + MAX_GAP_OPEN, ...below.map((o) => o.y0))
-      if (below.length) rules.push(shape(m.x0, Math.round((m.y1 + next) / 2), m.x1 - m.x0, 1, RULE_COLOR))
-      if (beside) rules.push(shape(m.x1 + gutter / 2, m.y0, 1, m.y1 - m.y0, RULE_COLOR))
+
+    // 1. Horizontal rules between vertically stacked stories in the same columns:
+    for (const box of sBoxes) {
+      const below = sBoxes.filter(
+        (o) => o !== box && o.y0 >= box.y1 - 2 && o.c0 <= box.c1 && o.c1 >= box.c0
+      )
+      if (below.length) {
+        const nextY0 = Math.min(...below.map((o) => o.y0))
+        const gap = nextY0 - box.y1
+        const midY = gap <= 40 ? Math.round((box.y1 + nextY0) / 2) : Math.round(box.y1 + Math.min(gap / 2, 12))
+        const ruleX = Math.max(margins.left, box.x0)
+        const ruleW = Math.min(setup.width - margins.right - ruleX, box.x1 - box.x0)
+        rules.push(shape(ruleX, midY, ruleW, 1, RULE_COLOR))
+      }
     }
+
+    // 2. Continuous vertical column gutter rules:
+    // Run down column gutters from sheetTop to bottom (or max content foot),
+    // pausing only where a story spans across the gutter boundary!
+    const maxPageY1 = sBoxes.length ? Math.max(...sBoxes.map((b) => b.y1)) : bottom
+
+    for (let c = 1; c < columns; c++) {
+      const leftBoxes = sBoxes.filter((b) => b.c0 <= c - 1 && b.c1 >= c - 1)
+      const rightBoxes = sBoxes.filter((b) => b.c0 <= c && b.c1 >= c)
+      if (leftBoxes.length === 0 && rightBoxes.length === 0) continue
+
+      const gutterMaxY = Math.max(
+        ...leftBoxes.map((b) => b.y1),
+        ...rightBoxes.map((b) => b.y1)
+      )
+      const ruleBottom = gutterMaxY >= bottom - 60 ? bottom : gutterMaxY
+      const gx = Math.round(margins.left + c * colW + (c - 0.5) * gutter)
+      const crossing = sBoxes.filter((b) => b.c0 < c && b.c1 >= c)
+
+      let segments: { y0: number; y1: number }[] = [{ y0: sheetTop, y1: ruleBottom }]
+      for (const cross of crossing) {
+        const nextSegments: { y0: number; y1: number }[] = []
+        for (const seg of segments) {
+          if (cross.y0 < seg.y1 && cross.y1 > seg.y0) {
+            if (seg.y0 < cross.y0 - 2) {
+              nextSegments.push({ y0: seg.y0, y1: cross.y0 - 2 })
+            }
+            if (seg.y1 > cross.y1 + 2) {
+              nextSegments.push({ y0: cross.y1 + 2, y1: seg.y1 })
+            }
+          } else {
+            nextSegments.push(seg)
+          }
+        }
+        segments = nextSegments
+      }
+
+      for (const seg of segments) {
+        if (seg.y1 - seg.y0 >= 16) {
+          rules.push(shape(gx, Math.round(seg.y0), 1, Math.round(seg.y1 - seg.y0), RULE_COLOR))
+        }
+      }
+    }
+
+    // 3. Baseline rule across the bottom of the news grid at y = bottom (if stories reach near bottom):
+    if (maxPageY1 >= bottom - 100) {
+      rules.push(shape(margins.left, bottom, setup.width - margins.left - margins.right, 1, RULE_COLOR))
+    }
+
     sheet.blocks = [...sheet.blocks, ...rules]
   }
   for (const sheet of filled) decorate(sheet)
@@ -2859,6 +3605,22 @@ export async function designNews(
   // A later optional pass may tint clip borders; it must not recolour titles.
   for (const sheet of filled) addPanels(sheet)
   if (front) addPanels(front)
+
+  if (headerConfig.enabled) {
+    const frontSheet = front ?? filled.find((s) => s.pageN === 1)
+    if (frontSheet) {
+      const mastheadBlocks = createMastheadBlocks(setup, headerConfig, ctx.layerId, filled.length || 1)
+      frontSheet.blocks = [...mastheadBlocks, ...frontSheet.blocks]
+    }
+    for (const sheet of filled) {
+      if (sheet.pageN > 1) {
+        const firstStory = sheet.blocks.find((b) => b.story && b.story.role !== 'panel')?.story
+        const cat = firstStory ? (storyById.get(firstStory.newsId)?.category ?? '') : ''
+        const folioBlocks = createFolioBlocks(setup, headerConfig, sheet.pageN, filled.length, cat, ctx.layerId)
+        sheet.blocks = [...folioBlocks, ...sheet.blocks]
+      }
+    }
+  }
   const reviewed = front ?? filled[0]
   const review = reviewed ? { pageId: reviewed.pageId, page: describe(reviewed) } : null
   const laidOut = front ? [front, ...filled] : filled
@@ -2872,10 +3634,11 @@ export async function designNews(
       return Math.max(0, bottom - maxColY1)
     })
     const maxFoot = Math.max(...feet, 0)
-    const usedH = Math.max(0, contentH - maxFoot)
-    const emptyPercent = Math.min(100, Math.max(0, Math.round((maxFoot / contentH) * 100)))
+    const avgFoot = feet.reduce((sum, f) => sum + f, 0) / Math.max(1, feet.length)
+    const usedH = Math.max(0, contentH - avgFoot)
+    const emptyPercent = Math.min(100, Math.max(0, Math.round((Math.max(avgFoot, maxFoot) / contentH) * 100)))
     const feetMm = feet.map((v) => Math.round(v * MM_PER_PX))
-    const unfilledCols = feet.filter((f) => f > contentH * EMPTY_FOOT).length
+    const unfilledCols = feet.filter((f) => f > contentH * 0.15).length
     return {
       pageN: sheet.pageN,
       pageId: sheet.pageId,
@@ -2891,13 +3654,13 @@ export async function designNews(
   let spaceDecision: EditionSpaceDecision | null = null
   if (laidOut.length >= 2) {
     const lastReport = spaceReports[spaceReports.length - 1]
-    if (lastReport && lastReport.emptyPercentage >= 35) {
+    if (lastReport && (lastReport.emptyPercentage >= 15 || lastReport.unfilledColumns >= 1)) {
       spaceDecision = {
         required: true,
         lastPageN: lastReport.pageN,
         emptyPercentage: lastReport.emptyPercentage,
         message: `చివరి పేజీ (${lastReport.pageN}) లో సుమారు ${lastReport.emptyPercentage}% ఖాళీ స్థలం మిగిలింది. ఎడిషన్ బ్యాలెన్స్ చేయడానికి ఒక చర్యను ఎంచుకోండి:`,
-        suggestedAction: lastReport.emptyPercentage >= 65 ? 'compact_pages' : 'expand_images',
+        suggestedAction: lastReport.emptyPercentage >= 50 ? 'compact_pages' : 'expand_images',
         options: [
           {
             id: 'compact_pages',
@@ -2964,20 +3727,40 @@ export async function designNews(
   const designed = new Set(news.map((n) => n.id))
   useDocument.getState().commit((d: Doc) => {
     let next = d
-    if (front) {
-      const mine = new Map(front.blocks.map((b) => [b.id, b]))
-      next = updatePage(next, front.pageId, (blocks) => {
-        const had = new Set(blocks.map((b) => b.id))
-        const existing = blocks.map((b) => mine.get(b.id) ?? b)
-        const brandNew = front.blocks.filter((b) => !had.has(b.id))
-        const newPanels = brandNew.filter((b) => b.story?.role === 'panel')
-        const otherNew = brandNew.filter((b) => b.story?.role !== 'panel')
-        return [...newPanels, ...existing, ...otherNew]
-      })
-    }
-    for (const s of filled) {
-      if (s.isNew) next = insertPage(next, next.pages.length, { id: s.pageId, blocks: [] })
-      next = addBlocks(next, s.pageId, s.blocks)
+    if (isBatchDesign) {
+      for (const [i, s] of filled.entries()) {
+        if (i < next.pages.length) {
+          next = updatePage(next, next.pages[i]!.id, () => [...s.blocks])
+          s.pageId = next.pages[i]!.id
+        } else {
+          next = insertPage(next, next.pages.length, { id: s.pageId, blocks: [...s.blocks] })
+        }
+      }
+      if (next.pages.length > filled.length) {
+        next = {
+          ...next,
+          pages: next.pages.slice(0, Math.max(1, filled.length))
+        }
+      }
+    } else {
+      if (front) {
+        const mine = new Map(front.blocks.map((b) => [b.id, b]))
+        next = updatePage(next, front.pageId, (blocks) => {
+          const nonPanelBlocks = blocks.filter(
+            (b) => b.story?.role !== 'panel' && b.story?.newsId !== '__masthead__'
+          )
+          const had = new Set(nonPanelBlocks.map((b) => b.id))
+          const existing = nonPanelBlocks.map((b) => mine.get(b.id) ?? b)
+          const brandNew = front.blocks.filter((b) => !had.has(b.id))
+          const newPanels = brandNew.filter((b) => b.story?.role === 'panel')
+          const otherNew = brandNew.filter((b) => b.story?.role !== 'panel')
+          return [...newPanels, ...existing, ...otherNew]
+        })
+      }
+      for (const s of filled) {
+        if (s.isNew) next = insertPage(next, next.pages.length, { id: s.pageId, blocks: [] })
+        next = addBlocks(next, s.pageId, s.blocks)
+      }
     }
     return finishBatch(next, designed)
   })

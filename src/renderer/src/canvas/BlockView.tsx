@@ -1,6 +1,6 @@
 import { memo, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { Icon } from '@/components/ui/Icon'
-import { selectBlocks } from '@/editor/actions'
+import { insertImageFile, pickImageFile, selectBlocks } from '@/editor/actions'
 import { startImagePan, startMove, startResize, startRotate } from '@/editor/gestures'
 import type { Block } from '@/editor/model/types'
 import { useSelection } from '@/store/selectionStore'
@@ -85,9 +85,17 @@ export const BlockView = memo(function BlockView({ block, pageId, locked }: Prop
   }
 
   const onDoubleClick = (): void => {
-    if (block.type !== 'text' || locked || preview) return
-    useSelection.getState().select(pageId, [block.id])
-    useView.getState().set({ editingId: block.id })
+    if (locked || preview) return
+    if (block.type === 'text') {
+      useSelection.getState().select(pageId, [block.id])
+      useView.getState().set({ editingId: block.id })
+      return
+    }
+    if (block.type === 'shape' || block.type === 'image') {
+      useSelection.getState().select(pageId, [block.id])
+      pickImageFile((file) => void insertImageFile(file))
+      return
+    }
   }
 
   let cls = `block ${block.type}`

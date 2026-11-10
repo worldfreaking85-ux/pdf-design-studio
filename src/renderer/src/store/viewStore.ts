@@ -1,6 +1,16 @@
 import { create } from 'zustand'
 
-export type Tool = 'select' | 'hand'
+export type Tool =
+  | 'select'
+  | 'hand'
+  | 'draw-headline'
+  | 'draw-subheadline'
+  | 'draw-paragraph'
+  | 'draw-u-shape'
+  | 'draw-l-shape'
+  | 'draw-text'
+
+export const isDrawTool = (tool: Tool): boolean => tool.startsWith('draw-')
 /** Panels opened from the menu bar. */
 export type PanelId = 'properties' | 'layers'
 

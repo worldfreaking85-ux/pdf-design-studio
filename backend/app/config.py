@@ -2,13 +2,17 @@
 Server settings from backend/.env (all prefixed ND_). Only what cannot live in the
 database is here; API keys and model names are stored in the database (`python -m app.manage`).
 """
+from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_prefix="ND_", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(_ENV_FILE, ".env"), env_prefix="ND_", extra="ignore")
 
     database_url: str = "sqlite+aiosqlite:///./newsdesk.db"
+    supabase_url: str = "https://ekgiqnpxnregupaozdkn.supabase.co"
+    supabase_anon_key: str = "sb_publishable_0ffNrsV5BQLPgpk_irbzvw_NzzLWWZZ"
     secret_key: str = ""
     admin_token: str = ""
     host: str = "127.0.0.1"

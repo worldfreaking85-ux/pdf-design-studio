@@ -6,14 +6,31 @@ import { useDocument } from '@/store/documentStore'
 const withNews = (d: Doc, news: NewsItem[], newsSeq = d.newsSeq): Doc => ({ ...d, news, newsSeq })
 
 /** Adds a news item and returns its number. */
-export function addNews(text: string, images: string[]): number {
+export function addNews(text: string, images: string[], headline?: string, deck?: string): number {
   const n = useDocument.getState().doc.newsSeq + 1
-  useDocument.getState().commit((d) => withNews(d, [...d.news, { id: uid('n'), n, text, images }], n))
+  useDocument.getState().commit((d) =>
+    withNews(d, [...d.news, {
+      id: uid('n'),
+      n,
+      text,
+      images,
+      headline: headline?.trim() || undefined,
+      deck: deck?.trim() || undefined
+    }], n)
+  )
   return n
 }
 
-export function updateNews(id: string, text: string, images: string[]): void {
-  useDocument.getState().commit((d) => withNews(d, d.news.map((item) => (item.id === id ? { ...item, text, images } : item))))
+export function updateNews(id: string, text: string, images: string[], headline?: string, deck?: string): void {
+  useDocument.getState().commit((d) =>
+    withNews(d, d.news.map((item) => (item.id === id ? {
+      ...item,
+      text,
+      images,
+      headline: headline?.trim() || undefined,
+      deck: deck?.trim() || undefined
+    } : item)))
+  )
 }
 
 export function deleteNews(id: string): void {

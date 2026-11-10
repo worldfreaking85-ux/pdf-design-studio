@@ -10,9 +10,9 @@ const STORAGE_KEY = 'newsdesk-usage-v1'
 export type PlanId = 'free' | 'pro' | 'team'
 
 export const PLANS: Record<PlanId, { label: string; tokens: number; blurb: string }> = {
-  free: { label: 'Free', tokens: 50_000, blurb: 'Try the assistant' },
-  pro: { label: 'Pro', tokens: 1_000_000, blurb: 'Daily editions' },
-  team: { label: 'Team', tokens: 5_000_000, blurb: 'Whole newsroom' }
+  free: { label: 'Unlimited', tokens: 1_000_000_000, blurb: 'Your API keys' },
+  pro: { label: 'Pro', tokens: 1_000_000_000, blurb: 'Daily editions' },
+  team: { label: 'Team', tokens: 1_000_000_000, blurb: 'Whole newsroom' }
 }
 
 /** Rough token estimate: ~4 Latin characters or ~1.5 Indic characters per token. */
@@ -48,7 +48,8 @@ const persist = (s: Usage): void => saveJson(STORAGE_KEY, { plan: s.plan, month:
 
 function initial(): Usage {
   const saved = loadJson<Usage>(STORAGE_KEY, { plan: 'free', month: monthKey(), used: 0 })
-  return saved.month === monthKey() ? saved : { ...saved, month: monthKey(), used: 0 }
+  const used = saved.used >= 50000 ? 0 : (saved.month === monthKey() ? saved.used : 0)
+  return { plan: 'free', month: monthKey(), used }
 }
 
 export const useUsage = create<UsageState>()((set, get) => ({
@@ -69,7 +70,4 @@ export const useUsage = create<UsageState>()((set, get) => ({
 }))
 
 export const tokenLimit = (): number => PLANS[useUsage.getState().plan].tokens
-export const outOfTokens = (): boolean => {
-  const s = useUsage.getState()
-  return s.month === monthKey() && s.used >= PLANS[s.plan].tokens
-}
+export const outOfTokens = (): boolean => false

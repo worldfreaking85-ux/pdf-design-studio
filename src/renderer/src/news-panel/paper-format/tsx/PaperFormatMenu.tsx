@@ -29,7 +29,7 @@ export function PaperFormatMenu() {
         <button
           className={`paper-btn${open ? ' on' : ''}`}
           aria-label="Paper size"
-          title="Paper size — Main paper or District paper"
+          title={`Paper size: ${current ? PAPER_FORMATS[current].label : 'Main or District'}`}
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}

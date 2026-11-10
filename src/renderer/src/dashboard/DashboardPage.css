@@ -1,0 +1,831 @@
+/* =========================================================================
+   DESIGNS & TEMPLATES HUB (DASHBOARD)
+   Matching Reference UI & Newspaper Broadsheet Studio Aesthetics
+   ========================================================================= */
+
+.dash-container {
+  min-height: 100vh;
+  width: 100%;
+  background: #f4f3ef;
+  color: #1a1a1a;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Telugu", sans-serif;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+/* ---------------- Top App Header Bar ---------------- */
+.dash-navbar {
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  background: rgba(244, 243, 239, 0.95);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.dash-brand-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.dash-brand-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #1e293b;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+}
+
+.dash-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.dash-brand-title {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  color: #0f172a;
+}
+
+.dash-brand-tag {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #64748b;
+}
+
+.dash-user-capsule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #ffffff;
+  padding: 4px 10px 4px 6px;
+  border-radius: 20px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.dash-user-profile-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 2px 6px 2px 2px;
+  border-radius: 16px;
+  transition: background 0.15s ease;
+}
+
+.dash-user-profile-trigger:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.dash-user-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.dash-user-meta {
+  display: flex;
+  flex-direction: column;
+}
+
+.dash-user-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1e293b;
+  line-height: 1.2;
+}
+
+.dash-user-pub {
+  font-size: 10px;
+  color: #64748b;
+}
+
+.dash-profile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  font-size: 11px;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+  padding: 4px 9px;
+  border-radius: 12px;
+  transition: all 0.15s ease;
+}
+
+.dash-profile-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.dash-logout-btn {
+  background: none;
+  border: none;
+  font-size: 11px;
+  font-weight: 600;
+  color: #dc2626;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: background 0.15s;
+}
+
+.dash-logout-btn:hover {
+  background: #fee2e2;
+}
+
+/* ---------------- Main Content Stage ---------------- */
+.dash-stage {
+  flex: 1;
+  padding: 16px 28px 80px 28px;
+  max-width: 1560px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+/* Row 1: Search Bar (Exact pill style from Screenshot 1) */
+.dash-search-wrapper {
+  margin-bottom: 14px;
+}
+
+.dash-search-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #e9e7e1;
+  border-radius: 12px;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.dash-search-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+
+.dash-search-icon {
+  color: #64748b;
+  display: flex;
+  align-items: center;
+}
+
+.dash-search-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 14px;
+  color: #1e293b;
+}
+
+.dash-search-input::placeholder {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.dash-search-right {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.dash-folder-badge {
+  font-size: 16px;
+  opacity: 0.85;
+}
+
+/* Row 2: Action Capsules (new design & Select Template) */
+.dash-action-capsules-row {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.dash-action-pill {
+  flex: 1;
+  height: 44px;
+  background: #e9e7e1;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.dash-action-pill:hover {
+  background: #dedcd5;
+  transform: translateY(-1px);
+}
+
+.dash-pill-icon {
+  font-size: 16px;
+}
+
+.dash-pill-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+/* Row 3: Section Heading & Switchers */
+.dash-section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.dash-section-left {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.dash-section-heading {
+  font-size: 16px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0;
+}
+
+.dash-template-count {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.dash-section-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.dash-category-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #eae7e1;
+  padding: 3px;
+  border-radius: 20px;
+}
+
+.dash-cat-btn {
+  background: none;
+  border: none;
+  padding: 4px 10px;
+  border-radius: 16px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #475467;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.dash-cat-btn.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.dash-view-toggle-group {
+  display: flex;
+  align-items: center;
+  background: #eae7e1;
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.dash-view-btn {
+  background: none;
+  border: none;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #475467;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.dash-view-btn.active {
+  background: #453c39; /* Exact dark charcoal/chocolate button from screenshot 1 */
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+/* ---------------- Row 4: Template Cards Grid ---------------- */
+.dash-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 20px;
+}
+
+/* 3D Cube / Perspective Mode */
+.dash-cards-grid.cube3d-mode {
+  perspective: 1200px;
+}
+
+.dash-cards-grid.cube3d-mode .dash-template-card {
+  transform: rotateY(-6deg) rotateX(4deg);
+  box-shadow: 8px 12px 24px rgba(0, 0, 0, 0.09);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.dash-cards-grid.cube3d-mode .dash-template-card:hover {
+  transform: rotateY(0deg) rotateX(0deg) translateY(-6px);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.12);
+}
+
+/* Card Container (Exact card style from Screenshot 1) */
+.dash-template-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 10px;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  position: relative;
+}
+
+.dash-template-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+
+/* Card Header */
+.dash-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px;
+}
+
+.dash-card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.dash-card-mini-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #475467;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.dash-card-names {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dash-card-main-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.dash-card-sub-title {
+  font-size: 10px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-card-menu-btn {
+  color: #64748b;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.dash-card-menu-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+/* Broadsheet Miniature Preview Thumbnail (Exact look from Screenshot 1) */
+.dash-card-preview-thumb {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 210px;
+  position: relative;
+  overflow: hidden;
+}
+
+.dash-thumb-masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1.5px solid currentColor;
+  padding-bottom: 2px;
+  font-family: serif;
+}
+
+.dash-thumb-masthead-text {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.dash-thumb-date {
+  font-size: 8px;
+  font-family: sans-serif;
+  color: #64748b;
+}
+
+/* Thumbnail Photo Placeholder (Screenshot 1: red/terracotta tone) */
+.dash-thumb-photo-box {
+  height: 64px;
+  width: 100%;
+  background: linear-gradient(135deg, #b86d5a, #994d3a);
+  border-radius: 4px;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.dash-thumb-photo-box.mask-circle {
+  border-radius: 50%;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto;
+}
+
+.dash-thumb-photo-box.mask-arch {
+  border-radius: 36px 36px 4px 4px;
+}
+
+.dash-thumb-sun {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  position: absolute;
+  top: 8px;
+  right: 12px;
+}
+
+/* Thumbnail Headline */
+.dash-thumb-headline {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #0f172a;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Thumbnail Columns & Callouts */
+.dash-thumb-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  flex: 1;
+}
+
+.dash-thumb-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dash-line-full {
+  height: 3px;
+  background: #cbd5e1;
+  border-radius: 1px;
+  width: 100%;
+}
+
+.dash-line-mid {
+  height: 3px;
+  background: #cbd5e1;
+  border-radius: 1px;
+  width: 70%;
+}
+
+.dash-line-short {
+  height: 3px;
+  background: #cbd5e1;
+  border-radius: 1px;
+  width: 45%;
+}
+
+.dash-thumb-callout {
+  border: 1px solid #c53030;
+  background: #fff5f5;
+  border-radius: 3px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 2px;
+}
+
+/* Card Hover Overlay */
+.dash-card-hover-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.7);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.dash-template-card:hover .dash-card-hover-overlay {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.dash-card-launch-btn {
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+  transform: translateY(4px);
+  transition: transform 0.15s ease;
+}
+
+.dash-template-card:hover .dash-card-launch-btn {
+  transform: translateY(0);
+}
+
+.dash-card-launch-btn:hover {
+  background: #1d4ed8;
+}
+
+/* Card Footer */
+.dash-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 0 4px;
+  font-size: 10px;
+  color: #64748b;
+}
+
+.dash-card-format-tag {
+  font-weight: 600;
+  color: #475467;
+}
+
+.dash-card-date-tag {
+  color: #94a3b8;
+}
+
+/* ================= LIST VIEW FORMAT ================= */
+.dash-list-view {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+}
+
+.dash-list-header {
+  display: grid;
+  grid-template-columns: 2.5fr 1fr 1fr 1fr 1fr 1fr;
+  padding: 12px 18px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #475467;
+}
+
+.dash-list-row {
+  display: grid;
+  grid-template-columns: 2.5fr 1fr 1fr 1fr 1fr 1fr;
+  align-items: center;
+  padding: 12px 18px;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.dash-list-row:hover {
+  background: #f8fafc;
+}
+
+.dash-list-title-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dash-row-icon {
+  font-size: 18px;
+}
+
+.dash-row-title {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.dash-row-sub {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.dash-badge-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  background: #e2e8f0;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.dash-status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  margin-right: 4px;
+}
+
+.dash-open-btn {
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.dash-open-btn:hover {
+  opacity: 0.9;
+}
+
+/* ---------------- Empty State ---------------- */
+.dash-empty-state {
+  text-align: center;
+  padding: 64px 20px;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px dashed #cbd5e1;
+}
+
+.dash-empty-icon {
+  font-size: 40px;
+  margin-bottom: 12px;
+  display: block;
+}
+
+.dash-empty-state h3 {
+  margin: 0 0 6px 0;
+  font-size: 16px;
+  color: #0f172a;
+}
+
+.dash-empty-state p {
+  margin: 0 0 16px 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.dash-reset-btn {
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  padding: 8px 18px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ---------------- Floating Action Button (FAB) + ---------------- */
+/* Exact light blue rounded square from Screenshot 1 */
+.dash-fab-btn {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  width: 58px;
+  height: 58px;
+  background: #d8e6f8; /* Soft light blue/periwinkle from screenshot 1 */
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 18px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 50;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dash-fab-btn:hover {
+  background: #c3daf5;
+  transform: scale(1.06);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+.dash-fab-btn:active {
+  transform: scale(0.96);
+}
+
+.dash-fab-plus {
+  font-size: 32px;
+  line-height: 1;
+  font-weight: 300;
+  color: #111827; /* Dark charcoal plus sign from screenshot 1 */
+  margin-top: -2px;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 768px) {
+  .dash-stage {
+    padding: 12px 16px 80px 12px;
+  }
+  .dash-action-capsules-row {
+    flex-direction: column;
+  }
+  .dash-section-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .dash-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -56,7 +56,7 @@ function render(text: string, style: TextStyle, width: number, fixedHeight = fal
   const paras: Run[][] = []
   for (const [i, line] of clean.split('\n').entries()) {
     const p = document.createElement('p')
-    applyCss(p, paragraphCss(style, i === 0))
+    applyCss(p, paragraphCss(style, i === 0, line))
     const runs: Run[] = []
     const n = i === 0 ? Math.min(style.runIn ?? 0, line.length) : 0
     if (n) {

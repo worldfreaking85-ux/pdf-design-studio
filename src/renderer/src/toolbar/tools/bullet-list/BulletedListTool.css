@@ -1,0 +1,132 @@
+.list-tool-btn-wrap {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+}
+
+.list-split-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  border-radius: 4px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  transition: all 0.15s ease;
+}
+
+.list-split-btn:hover {
+  background: var(--toolbar-btn-hover);
+}
+
+.list-main-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  border-radius: 4px 0 0 4px;
+  padding: 0;
+  transition: background 0.15s ease;
+}
+
+.list-main-btn:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.list-arrow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 0 4px 4px 0;
+  padding: 0;
+  transition: all 0.15s ease;
+}
+
+.list-arrow-btn:hover,
+.list-arrow-btn.on {
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--ink);
+}
+
+.list-popover {
+  padding: 10px;
+  min-width: 260px;
+  background: var(--panel);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.list-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.list-preset-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.list-preset-card:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+.list-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 12px;
+}
+
+.list-preview-row.indent-1 {
+  padding-left: 8px;
+}
+
+.list-preview-row.indent-2 {
+  padding-left: 14px;
+}
+
+.list-preview-symbol {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1;
+  width: 10px;
+  text-align: center;
+}
+
+.list-preview-line {
+  flex: 1;
+  height: 3px;
+  background: #cbd5e1;
+  border-radius: 2px;
+}
+
+.list-preset-title {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+}

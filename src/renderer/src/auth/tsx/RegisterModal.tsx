@@ -36,7 +36,7 @@ export function RegisterModal() {
             id="reg-name"
             type="text"
             className="auth-input"
-            placeholder="Ravi Kumar"
+            placeholder="Enter your name"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -48,7 +48,7 @@ export function RegisterModal() {
             id="reg-email"
             type="email"
             className="auth-input"
-            placeholder="editor@newsdesk.in"
+            placeholder="Enter work email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -60,7 +60,7 @@ export function RegisterModal() {
             id="reg-password"
             type="password"
             className="auth-input"
-            placeholder="At least 8 characters"
+            placeholder="Enter password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -72,7 +72,7 @@ export function RegisterModal() {
             id="reg-confirm"
             type="password"
             className="auth-input"
-            placeholder="Repeat password"
+            placeholder="Confirm password"
             required
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}

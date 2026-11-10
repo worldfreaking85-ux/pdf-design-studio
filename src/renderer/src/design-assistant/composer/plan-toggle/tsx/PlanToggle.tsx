@@ -1,13 +1,13 @@
 import '../css/planToggle.css'
 import { useState } from 'react'
 import { VOICE_LANGUAGES, type VoiceLanguage, type VoiceQuality } from '@shared/desktop'
-import { PLANS, resetDate, useUsage, type PlanId } from '@/ai/usage'
+import { PLANS, useUsage, type PlanId } from '@/ai/usage'
 import { useVoiceSettings, VOICE_QUALITY } from '@/ai/voice/settings'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { Icon } from '@/components/ui/Icon'
 import { toast } from '@/store/uiStore'
 
-const compact = (n: number): string => (n >= 1_000_000 ? `${n / 1_000_000}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`)
+const compact = (n: number): string => (n >= 1_000_000_000 ? 'Unlimited' : n >= 1_000_000 ? `${n / 1_000_000}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`)
 
 function Subscription() {
   const plan = useUsage((s) => s.plan)
@@ -19,7 +19,7 @@ function Subscription() {
           <span>
             <b>{PLANS[id].label}</b>
             <small>
-              {compact(PLANS[id].tokens)} tokens / month · {PLANS[id].blurb}
+              {compact(PLANS[id].tokens)} · {PLANS[id].blurb}
             </small>
           </span>
           {id === plan ? (
@@ -28,7 +28,7 @@ function Subscription() {
             <button
               onClick={() => {
                 useUsage.getState().setPlan(id)
-                toast(`Switched to ${PLANS[id].label} (billing is not connected in this version)`)
+                toast(`Switched to ${PLANS[id].label}`)
               }}
             >
               Switch
@@ -41,20 +41,14 @@ function Subscription() {
 }
 
 function Tokens() {
-  const plan = useUsage((s) => s.plan)
   const used = useUsage((s) => s.used)
-  const limit = PLANS[plan].tokens
-  const pct = Math.min(100, (used / limit) * 100)
   return (
     <section className="auto-sec" aria-label="Tokens">
       <h4>Tokens this month</h4>
       <div className="auto-tokens">
-        <b>{used.toLocaleString()}</b> of {limit.toLocaleString()} used
+        <b>{used.toLocaleString()}</b> used (Unlimited · API Key)
       </div>
-      <div className={`auto-bar${pct >= 90 ? ' low' : ''}`} role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-        <i style={{ width: `${pct}%` }} />
-      </div>
-      <small className="auto-note">Resets on {resetDate()}</small>
+      <small className="auto-note">No monthly limit is enforced. Powered by your API keys.</small>
     </section>
   )
 }

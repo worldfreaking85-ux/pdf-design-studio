@@ -1,0 +1,149 @@
+.chrome-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  margin: 0 8px;
+}
+
+.chrome-tabs-list {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: calc(100% - 36px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.chrome-tabs-list::-webkit-scrollbar {
+  display: none;
+}
+
+.chrome-tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 8px 0 10px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 7px 7px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.15s ease;
+  min-width: 110px;
+  max-width: 180px;
+  position: relative;
+}
+
+.chrome-tab:hover {
+  background: var(--panel-2);
+  color: var(--ink);
+}
+
+.chrome-tab.active {
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 600;
+  border: 1px solid var(--line);
+  border-bottom: 2px solid var(--accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.chrome-tab .tab-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  opacity: 0.75;
+}
+
+.chrome-tab.active .tab-icon {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.chrome-tab .tab-title {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+
+.tab-close-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: var(--muted);
+  opacity: 0.6;
+  transition: all 0.15s ease;
+  margin-left: 2px;
+  flex: none;
+}
+
+.chrome-tab:hover .tab-close-btn {
+  opacity: 1;
+}
+
+.tab-close-btn:hover {
+  background: rgba(0, 0, 0, 0.12);
+  color: var(--ink);
+}
+
+.new-tab-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex: none;
+}
+
+.new-tab-btn:hover {
+  background: var(--panel-2);
+  color: var(--ink);
+}
+
+.new-tab-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.new-tab-profile-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: var(--panel-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.new-tab-profile-btn:hover {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+.new-tab-profile-btn .icon {
+  width: 13px;
+  height: 13px;
+}

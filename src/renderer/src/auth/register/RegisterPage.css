@@ -1,0 +1,104 @@
+/* ==========================================================================
+   NewsDesk AI - Compact Editorial Register Page Styles (Clean 2027 SaaS)
+   ========================================================================== */
+
+.register-card-container {
+  position: relative;
+  width: 100%;
+  max-width: 900px;
+  margin: auto;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow:
+    0 20px 40px -10px rgba(15, 23, 42, 0.12),
+    0 0 0 1px rgba(226, 232, 240, 0.9);
+  display: grid;
+  grid-template-columns: 1.25fr 0.85fr;
+  overflow: hidden;
+  z-index: 10;
+  animation: authCardFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.register-form-side {
+  padding: 22px 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+}
+
+.register-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.auth-select-role {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  cursor: pointer;
+}
+
+.terms-note {
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.35;
+  margin-top: -2px;
+}
+
+/* Google Auth Button */
+.btn-google-auth {
+  height: 38px;
+  width: 100%;
+  background: #ffffff;
+  color: #1e293b;
+  border: 1.5px solid #dadce0;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  font-family: inherit;
+}
+
+.btn-google-auth:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.btn-google-auth:active {
+  background: #f1f5f9;
+}
+
+.btn-google-auth:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.google-icon-svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 860px) {
+  .register-card-container {
+    grid-template-columns: 1fr;
+    max-width: 460px;
+  }
+  .register-form-side {
+    padding: 20px 22px;
+  }
+  .register-grid-2 {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}

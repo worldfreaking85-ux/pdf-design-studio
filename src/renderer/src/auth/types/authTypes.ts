@@ -1,9 +1,13 @@
+export type AuthView = 'landing' | 'login' | 'register'
+export type AppScreen = 'dashboard' | 'workspace'
+
 export interface User {
   id: string
   name: string
   initials: string
   email: string
   role?: string
+  publication?: string
   avatarUrl?: string
 }
 
@@ -16,6 +20,8 @@ export interface LoginCredentials {
 export interface RegisterCredentials {
   name: string
   email: string
+  publication?: string
+  role?: string
   password?: string
   confirmPassword?: string
 }

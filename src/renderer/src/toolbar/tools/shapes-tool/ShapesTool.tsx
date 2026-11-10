@@ -1,4 +1,7 @@
-import { MenuButton } from '../common/MenuButton'
+import { useCallback, useState } from 'react'
+import { Dropdown } from '@/components/ui/Dropdown'
+import { Icon } from '@/components/ui/Icon'
+import { MenuList } from '@/components/ui/MenuList'
 
 const SHAPE_ITEMS = [
   'insert.rect',     // Rectangle (M)
@@ -12,15 +15,37 @@ const SHAPE_ITEMS = [
 ] as const
 
 /**
- * Shapes Tool (Shapes icon with down arrow):
- * - Rectangle (M)
- * - Rounded rectangle
- * - Circle / Ellipse (L)
- * - Polygon
- * - Line
- * - Arrow
- * - Divider
+ * Shapes Tool:
+ * Prominent feature button paired alongside Pencil Draw.
+ * Opens shapes dropdown: Rect, Rounded, Circle/Ellipse, Polygon, Line, Arrow, Divider.
  */
 export function ShapesTool() {
-  return <MenuButton icon="shape" label="Shapes" items={SHAPE_ITEMS} />
+  const [open, setOpen] = useState(false)
+  const close = useCallback(() => setOpen(false), [])
+
+  return (
+    <div className="feature-btn-wrap">
+      <Dropdown
+        open={open}
+        onClose={close}
+        trigger={
+          <button
+            type="button"
+            className={`feature-tool-btn shapes-btn${open ? ' active' : ''}`}
+            title="Shapes: Rectangles, circles, lines and dividers"
+            aria-label="Shapes"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <Icon name="shape" size={15} />
+            <span>Shapes</span>
+            <Icon name="chevronDown" size={11} />
+          </button>
+        }
+      >
+        <MenuList items={SHAPE_ITEMS} onDone={close} />
+      </Dropdown>
+    </div>
+  )
 }

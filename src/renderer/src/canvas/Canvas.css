@@ -21,6 +21,10 @@
 .canvas.is-grabbing * {
   cursor: grabbing !important;
 }
+.canvas.is-drawing,
+.canvas.is-drawing * {
+  cursor: crosshair !important;
+}
 
 .pages {
   display: flex;
@@ -189,30 +193,90 @@
 }
 
 .txt-wrap {
+  position: relative;
   display: flex;
   flex-direction: column;
+  width: 100%;
 }
 .txt-wrap.fixed {
   height: 100%;
   overflow: hidden;
 }
+
+/* Read More Overlay & Affordance */
+.txt-read-more-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 52px;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.94) 50%, #ffffff 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 4px 6px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.read-more-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #ffffff;
+  color: #1e3a8a;
+  border: 1px solid #93c5fd;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  box-shadow: 0 2px 6px rgba(30, 58, 138, 0.15);
+  cursor: pointer;
+  line-height: 1.2;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+}
+
+.read-more-btn:hover {
+  background: #1e3a8a;
+  color: #ffffff;
+  border-color: #1e3a8a;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(30, 58, 138, 0.3);
+}
+
+.read-more-btn .rm-icon {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.read-more-btn .rm-label {
+  white-space: nowrap;
+}
 .txt {
   flex: none;
   min-height: 1em;
   outline: none;
-  white-space: pre-wrap;
   overflow-wrap: break-word;
   word-break: normal;
-  text-justify: inter-word;
-  hyphens: none !important;
+  word-spacing: 0px;
   font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
 }
 .txt.is-editing {
   user-select: text;
   cursor: text;
+  white-space: pre-wrap;
 }
 .txt p {
+  margin: 0;
+  padding: 0;
   break-inside: auto;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+  word-spacing: 0px;
 }
 .txt p:last-child {
   margin-bottom: 0 !important;

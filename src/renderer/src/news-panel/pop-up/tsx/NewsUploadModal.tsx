@@ -21,6 +21,8 @@ function NewsUploadDialog({ editingId }: { editingId: string | null }) {
   const nextN = useDocument((s) => s.doc.newsSeq + 1)
   const close = useUi((s) => s.closeNewsModal)
 
+  const [headline, setHeadline] = useState(existing?.headline ?? '')
+  const [deck, setDeck] = useState(existing?.deck ?? '')
   const [text, setText] = useState(existing?.text ?? '')
   const [images, setImages] = useState<string[]>(() => (existing ? [...existing.images] : []))
   const [invalid, setInvalid] = useState(false)
@@ -64,17 +66,19 @@ function NewsUploadDialog({ editingId }: { editingId: string | null }) {
     }
 
     if (existing) {
-      updateNews(existing.id, clean, images)
+      updateNews(existing.id, clean, images, headline, deck)
       toast(`News ${existing.n} updated`)
       close()
       return
     }
 
-    const n = addNews(clean, images)
+    const n = addNews(clean, images, headline, deck)
     toast(`News ${n} added`)
     useChat
       .getState()
       .say(`News ${n} added. You can add more stories, or close to generate the layout.`)
+    setHeadline('')
+    setDeck('')
     setText('')
     setImages([])
     setAddedCount((c) => c + 1)
@@ -107,8 +111,12 @@ function NewsUploadDialog({ editingId }: { editingId: string | null }) {
         </div>
       )}
 
-      {/* 1. News Text Input Section */}
+      {/* 1. News Text Input Section (Title, Subtitle, Paragraph) */}
       <NewsInput
+        headline={headline}
+        onHeadlineChange={setHeadline}
+        deck={deck}
+        onDeckChange={setDeck}
         value={text}
         onChange={setText}
         invalid={invalid}

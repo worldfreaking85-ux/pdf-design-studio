@@ -1,5 +1,6 @@
 export * from './TopBar'
 export * from './menu-bar/MenuBar'
 export * from './menu-bar/PanelMenu'
+export * from './tabs/TabsBar'
 export * as MenuModules from './menus'
 export * as Menus from './menus'

@@ -1,6 +1,6 @@
 import { CommandButton } from '@/components/ui/CommandButton'
 
-/** Export PDF Tool (Download Arrow inside Green Button) */
+/** Export PDF Tool (Icon-only download button) */
 export function ExportPdfTool() {
-  return <CommandButton id="file.exportPdf" text className="primary" />
+  return <CommandButton id="file.exportPdf" />
 }

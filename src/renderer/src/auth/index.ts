@@ -1,3 +1,5 @@
+export * from './login'
+export * from './register'
 export * from './types/authTypes'
 export * from './ts/authStore'
 export * from './tsx/ProfileMenu'

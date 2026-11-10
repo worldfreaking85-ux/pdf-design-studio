@@ -29,35 +29,62 @@ export const LABEL_NEUTRAL = '#3a4250'
  * house colour doesn't mean every label gets it: the designer goes neutral when a page is busy.
  */
 export const CATEGORY_COLOR: Record<NewsCategory, string> = {
-  politics: '#b0182a',
-  crime: '#7a1020',
-  accidents: '#8a3b12',
-  business: '#1b7a3e',
-  health: '#2c7d55',
-  agriculture: '#5f6e1c',
-  sports: '#b84a00',
-  movies: '#8e1f7a',
-  technology: '#0b6fa4',
-  education: '#0f7471',
-  international: '#1f3f7a',
-  general: LABEL_NEUTRAL
+  politics: '#b91c1c',
+  crime: '#831843',
+  accidents: '#991b1b',
+  business: '#15803d',
+  health: '#0d9488',
+  agriculture: '#4d7c0f',
+  sports: '#c2410c',
+  movies: '#9333ea',
+  technology: '#0284c7',
+  education: '#0f766e',
+  international: '#1e40af',
+  general: '#1d4ed8'
 }
 
-/** Crisp modern pastel tints for story backgrounds and accents (eliminates muddy cream tones). */
-export const CATEGORY_TINT: Record<NewsCategory, string> = {
-  politics: '#fff1f2',
-  crime: '#fdf2f8',
-  accidents: '#fef2f2',
-  business: '#f0fdf4',
-  health: '#f0fdf4',
-  agriculture: '#f7fee7',
-  sports: '#fff7ed',
-  movies: '#faf5ff',
-  technology: '#f0f9ff',
-  education: '#f0fdfa',
-  international: '#f0f4ff',
-  general: '#f8fafc'
+/**
+ * Authentic Telugu broadsheet pastel background tints (Eenadu / Sakshi / Namasthe Telangana).
+ * Delicately light and airy tints so Telugu typography remains crisp, dark, and highly legible.
+ * Strictly avoids thick or heavy fills as per daily newspaper standards.
+ */
+export const NEWSPAPER_PASTEL_TINTS = {
+  lightBlue: '#eaf2f8',  // Soft sky/ice blue tint (civic, investigative, special reports)
+  lightGreen: '#edf7ee', // Soft mint/sage green tint (development, agriculture, medical)
+  lightCream: '#faf2e6', // Soft delicate warm broadsheet ivory/cream (never thick yellow)
+  lightPink: '#fdf0f2'   // Very light pale blush pink tint (human interest, culture, politics)
+} as const
+
+export const PASTEL_CYCLE = [
+  NEWSPAPER_PASTEL_TINTS.lightBlue,  // Page 1 primary
+  NEWSPAPER_PASTEL_TINTS.lightGreen, // Page 1 secondary
+  NEWSPAPER_PASTEL_TINTS.lightCream, // Page 2 primary
+  NEWSPAPER_PASTEL_TINTS.lightPink   // Page 2 secondary
+] as const
+
+export const PASTEL_BORDER_COLORS: Record<string, string> = {
+  [NEWSPAPER_PASTEL_TINTS.lightBlue]: '#93c5fd',  // Soft sky blue border
+  [NEWSPAPER_PASTEL_TINTS.lightGreen]: '#86efac', // Soft fresh green border
+  [NEWSPAPER_PASTEL_TINTS.lightCream]: '#fdba74', // Soft warm peach/orange border
+  [NEWSPAPER_PASTEL_TINTS.lightPink]: '#f472b6'   // Soft rose pink border
 }
+
+/** Distinct, very light newspaper pastel tints for story background panels and callouts. */
+export const CATEGORY_TINT: Record<NewsCategory, string> = {
+  politics: NEWSPAPER_PASTEL_TINTS.lightPink,
+  crime: NEWSPAPER_PASTEL_TINTS.lightPink,
+  accidents: NEWSPAPER_PASTEL_TINTS.lightPink,
+  business: NEWSPAPER_PASTEL_TINTS.lightGreen,
+  health: NEWSPAPER_PASTEL_TINTS.lightBlue,
+  agriculture: NEWSPAPER_PASTEL_TINTS.lightGreen,
+  sports: NEWSPAPER_PASTEL_TINTS.lightCream,
+  movies: NEWSPAPER_PASTEL_TINTS.lightPink,
+  technology: NEWSPAPER_PASTEL_TINTS.lightBlue,
+  education: NEWSPAPER_PASTEL_TINTS.lightGreen,
+  international: NEWSPAPER_PASTEL_TINTS.lightBlue,
+  general: NEWSPAPER_PASTEL_TINTS.lightCream
+}
+
 
 export interface TypographyStyleSpec {
   fontFamily: string
@@ -231,9 +258,10 @@ export const ART_DIRECTOR_PALETTE = {
   techBlue: '#0b6fa4',
   businessGreen: '#1b7a3e',
   goldYellow: '#d97706',
-  highlightYellow: '#fef3c7',
-  highlightRose: '#fee2e2',
-  highlightSky: '#e0f2fe',
+  highlightYellow: '#faf2e6',
+  highlightCream: '#faf2e6',
+  highlightRose: '#fdf0f2',
+  highlightSky: '#eaf2f8',
   white: '#ffffff'
 } as const
 
@@ -308,6 +336,56 @@ export function hasRepetitiveOverlap(a: string, b: string): boolean {
 }
 
 /**
+ * Condenses verbose headlines into authentic broadsheet headlines while strictly preserving complete meaning.
+ * Strips reporting attribution phrases and verbose trailing clauses while keeping vital nouns like 'ప్రమాదం', 'మృతి', 'విడుదల' intact.
+ */
+export function condenseHeadline(headline: string): string {
+  let h = headline.trim()
+  if (!h) return ''
+
+  // 1. Strip repetitive reporting / attribution suffixes at the very end of headlines:
+  h = h
+    .replace(/\s*(?:అని\s*)?(?:తెలిపిన|వెల్లడించిన|పేర్కొన్న|ప్రకటించిన|స్పష్టం\s*చేసిన)\s*(?:అధికారులు|పోలీసులు|ప్రభుత్వం|నాయకులు|వర్గాలు|మంత్రి|నేతలు)[.!?।\s]*$/i, '')
+    .replace(/\s*అని\s*(?:తెలిపారు|వెల్లడించారు|పేర్కొన్నారు|ప్రకటించారు|స్పష్టం\s*చేశారు)[.!?।\s]*$/i, '')
+    .replace(/\s*(?:తలెత్తినట్టు|జరిగినట్టు|చేరినట్టు|వచ్చినట్టు|ఉన్నట్టు|మారినట్టు)\s*(?:తెలుస్తోంది|సమాచారం|స్పష్టమవుతోంది|వెల్లడైంది)[.!?।\s]*$/i, '')
+    .replace(/\s*వెలుగులోకి\s*వచ్చింది[.!?।\s]*$/i, '')
+    .replace(/\s*(?:ఘటన\s*)?చోటు\s*చేసుకుంది[.!?।\s]*$/i, '')
+    .replace(/\s*విడుదల\s*చేసిన\s*ప్రభుత్వం[.!?।\s]*$/i, ' విడుదల')
+    .trim()
+
+  // 2. Keep complete headlines up to 14 words without chopping words:
+  const words = h.split(/\s+/).filter(Boolean)
+  if (words.length <= 14) {
+    return tidy(h)
+  }
+
+  // 3. If there are multiple clauses separated by punctuation or conjunctions:
+  const commaIdx = h.indexOf(',')
+  if (commaIdx > 20 && commaIdx < h.length - 15) {
+    const clause1 = h.slice(0, commaIdx).trim()
+    const clause2 = h.slice(commaIdx + 1).trim()
+    const c1Words = clause1.split(/\s+/).length
+    const c2Words = clause2.split(/\s+/).length
+    if (c2Words >= 4 && c2Words <= 12) return tidy(clause2)
+    if (c1Words >= 4 && c1Words <= 12) return tidy(clause1)
+  }
+
+  const dotSplit = h.split(/\.{2,}|\s*[-–—]\s*/)
+  if (dotSplit.length > 1) {
+    for (const part of dotSplit) {
+      const pWords = part.trim().split(/\s+/).length
+      if (pWords >= 4 && pWords <= 12) return tidy(part.trim())
+    }
+  }
+
+  // 4. If extraordinarily long (> 14 words), take the first 12-14 words without chopping mid-phrase:
+  const trimmedWords = words.slice(0, 13)
+  let result = trimmedWords.join(' ')
+  result = result.replace(/\s+(?:మరియు|తో|పై|యొక్క|లోని|లో|నుంచి|ద్వారా|వల్ల|కోసం)$/, '')
+  return tidy(result)
+}
+
+/**
  * Splits a headline only when a genuine context kicker exists (colon, dash, or distinct lead-in).
  * Prevents repetitive phrasing and keeps unified headlines intact without mutilating them.
  */
@@ -321,22 +399,22 @@ export function splitHeadline(headline: string): { eyebrow: string; main: string
   const colon = cleaned.match(/^([^:]{3,35}):\s*(.{4,})$/s)
   if (colon && TELUGU.test(colon[1]!)) {
     const kicker = colon[1]!.trim()
-    const main = tidy(colon[2]!)
+    const main = condenseHeadline(tidy(colon[2]!))
     if (!hasRepetitiveOverlap(kicker, main)) {
       return { eyebrow: kicker, main }
     }
-    return { eyebrow: '', main: cleaned }
+    return { eyebrow: '', main: condenseHeadline(cleaned) }
   }
 
   // Pattern 2: Explicit em-dash or en-dash kicker
   const dash = cleaned.match(/^([^\-–—]{3,35})\s*[-–—]\s*(.{4,})$/s)
   if (dash && TELUGU.test(dash[1]!)) {
     const kicker = dash[1]!.trim()
-    const main = tidy(dash[2]!)
+    const main = condenseHeadline(tidy(dash[2]!))
     if (!hasRepetitiveOverlap(kicker, main)) {
       return { eyebrow: kicker, main }
     }
-    return { eyebrow: '', main: cleaned }
+    return { eyebrow: '', main: condenseHeadline(cleaned) }
   }
 
   // Pattern 3: Ellipsis (..) - only extract if first part is a short context label (not duplicating main)
@@ -345,13 +423,13 @@ export function splitHeadline(headline: string): { eyebrow: string; main: string
     const part1 = tidy(cleaned.slice(0, dots.index))
     const part2 = tidy(cleaned.slice(dots.index + dots[0].length))
     if (part1.length >= 4 && part1.length <= 30 && part2.length >= 6 && !hasRepetitiveOverlap(part1, part2)) {
-      return { eyebrow: part1, main: part2 }
+      return { eyebrow: part1, main: condenseHeadline(part2) }
     }
     // If it's a unified two-part headline ("సంక్షేమం, అభివృద్ధి.. సరిజోడుగా"), keep whole headline intact
-    return { eyebrow: '', main: cleaned }
+    return { eyebrow: '', main: condenseHeadline(cleaned) }
   }
 
-  return { eyebrow: '', main: cleaned }
+  return { eyebrow: '', main: condenseHeadline(cleaned) }
 }
 
 /** Main headline line without decoration: no closing full stop or trailing dots, "..!" → "!", "!!" → "!". */
@@ -371,7 +449,7 @@ export function fitSize(text: string, style: TextStyle, w: number, max: number, 
   if (known !== undefined) return known
   const fits = (size: number): boolean => {
     const s = { ...style, fontSize: size }
-    return (measureText(text, s, w) - 2 * s.padding) / (size * s.lineHeight) <= lines + 0.3
+    return (measureText(text, s, w) - 2 * s.padding) / (size * s.lineHeight) <= lines + 0.05
   }
   let lo = Math.round(min)
   let hi = Math.round(max)
@@ -428,19 +506,18 @@ export function deckStyle(subtitle: TextStyle, headline: TextStyle, mainSize: nu
   }
 }
 
-/** The lead story's key facts as bullet points like Eenadu's: bold black text after red square marks, on white. */
+/** The key facts as bullet points matching user screenshot: left-aligned bold text with round bullet points on warm cream tint. */
 export function highlightsStyle(body: TextStyle): TextStyle {
   return {
     ...body,
-    fontSize: Math.round(body.fontSize * 1.2),
-    lineHeight: 1.35,
+    fontSize: Math.round(body.fontSize * 1.05),
+    lineHeight: 1.5,
     bold: true,
-    color: INK,
-    bulletColor: BREAKING_RED,
-    fill: null,
-    padding: 2,
-    align: 'center',
-    valign: 'middle',
+    color: '#111111',
+    fill: '#faf2e6', // Warm cream background from user screenshot
+    padding: 10,
+    align: 'left',
+    valign: 'top',
     indent: 0,
     paragraphSpacing: 6,
     columns: 1,
@@ -448,7 +525,8 @@ export function highlightsStyle(body: TextStyle): TextStyle {
   }
 }
 
-export const bullets = (points: readonly string[]): string => points.map((p) => `■ ${p}`).join('\n')
+export const bullets = (points: readonly string[]): string =>
+  points.map((p) => `• ${p.replace(/^[•■●▶►▪\-*]\s*/, '').trim()}`).join('\n')
 
 /** Photo caption: smaller than the body, bold dark neutral, tight under its photo (guide/images 28, guide/paragraph 59–60). */
 export function captionStyle(body: TextStyle): TextStyle {

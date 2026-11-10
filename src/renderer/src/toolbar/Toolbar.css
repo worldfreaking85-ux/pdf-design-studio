@@ -1,111 +1,381 @@
+/* Google Docs Material 3 Styled Floating Pill Toolbar */
+
+:root {
+  --toolbar-pill-bg: #edf2fa;
+  --toolbar-pill-border: rgba(0, 0, 0, 0.05);
+  --toolbar-sep: rgba(0, 0, 0, 0.15);
+  --toolbar-btn-hover: rgba(0, 0, 0, 0.07);
+  --toolbar-btn-active: #d3e3fd;
+}
+
+:root[data-theme='dark'] {
+  --toolbar-pill-bg: #232a35;
+  --toolbar-pill-border: rgba(255, 255, 255, 0.08);
+  --toolbar-sep: rgba(255, 255, 255, 0.18);
+  --toolbar-btn-hover: rgba(255, 255, 255, 0.09);
+  --toolbar-btn-active: rgba(63, 182, 192, 0.25);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --toolbar-pill-bg: #232a35;
+    --toolbar-pill-border: rgba(255, 255, 255, 0.08);
+    --toolbar-sep: rgba(255, 255, 255, 0.18);
+    --toolbar-btn-hover: rgba(255, 255, 255, 0.09);
+    --toolbar-btn-active: rgba(63, 182, 192, 0.25);
+  }
+}
+
 .toolbar {
   min-width: 0;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
-  z-index: 20;
+  z-index: 1000 !important;
+  position: relative;
+  overflow: visible !important;
+  padding: 2px 28px 2px 10px; /* 28px right padding guarantees Drafts right half circle is never cut off */
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  box-sizing: border-box;
 }
 
-/* overflow stays visible so dropdowns are not clipped; the row wraps on narrow windows instead. */
-.trow {
-  display: flex;
-  flex-wrap: wrap;
+/* Floating capsule / pill container with grey background and half circle edges */
+.toolbar-pill {
+  width: auto;
+  display: inline-flex;
   align-items: center;
-  gap: 2px;
-  min-height: var(--toolbar-h);
+  gap: 1px;
+  background: var(--toolbar-pill-bg);
+  border-radius: 9999px; /* Edge half circle shape extending from left to right end */
   padding: 2px 8px;
+  height: 33px;
+  min-height: 33px;
+  border: 1px solid var(--toolbar-pill-border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  position: relative;
+  overflow: visible !important; /* CRITICAL: Never clip dropdowns (dd-pop) */
+  box-sizing: border-box;
 }
 
 .grp {
   display: flex;
   align-items: center;
   gap: 1px;
-  padding: 0 3px;
-  height: 32px;
   flex: none;
-}
-.grp + .grp {
-  border-left: 1px solid var(--line);
-  padding-left: 5px;
-  margin-left: 2px;
-}
-.spacer + .grp {
-  border-left: 0;
+  height: 27px;
+  overflow: visible;
 }
 
+/* Google Docs style vertical divider between groups */
+.toolbar-sep {
+  width: 1px;
+  height: 15px;
+  background: var(--toolbar-sep);
+  margin: 0 1px;
+  flex: none;
+}
+
+/* Buttons inside the pill */
 .toolbar .ib {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: transparent;
+  border: none;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+  user-select: none;
 }
+
 .toolbar .icon {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
-.toolbar .btn {
-  padding: 5px 10px;
-  font-size: 12px;
+
+.toolbar .ib:hover {
+  background: var(--toolbar-btn-hover);
+  color: var(--ink);
 }
+
+.toolbar .ib.on,
+.toolbar .ib:active {
+  background: var(--toolbar-btn-active);
+  color: var(--accent);
+}
+
 .toolbar .ib:disabled {
   opacity: 0.35;
   cursor: default;
-  background: none;
-}
-.ib.wide {
-  width: auto;
-  padding: 0 4px;
-  display: inline-flex;
-  gap: 1px;
-}
-.toolbar .ib.wide {
-  width: auto;
-}
-.toolbar .ib.wide .icon + .icon {
-  width: 11px;
-  height: 11px;
+  background: transparent !important;
 }
 
-.toolbar .sel {
-  height: 26px;
-  border-radius: 6px;
-  font-size: 12px;
+/* Wide buttons (with dropdown chevron) */
+.toolbar .ib.wide {
+  width: auto;
+  min-width: 24px;
+  padding: 0 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
 }
+
+.toolbar .ib.wide .icon + .icon {
+  width: 10px;
+  height: 10px;
+}
+
+/* Select dropdowns (Font, Size, Zoom) */
+.toolbar .sel {
+  height: 24px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink);
+  padding: 0 2px;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.toolbar .sel:hover {
+  background: var(--toolbar-btn-hover);
+}
+
+.toolbar .sel:focus {
+  background: var(--panel);
+  border-color: var(--accent);
+  outline: none;
+}
+
 .zoom-sel {
-  width: 68px;
-  padding: 0 4px;
+  width: 48px;
+  padding: 0 1px;
   text-align: center;
+  font-size: 11px;
 }
 
 .font-sel,
 .size-sel {
-  padding: 0 4px;
-  margin-right: 2px;
+  padding: 0 2px;
 }
+
 .font-sel {
-  width: 120px;
+  width: 84px;
+  font-size: 11px;
 }
+
 .size-sel {
-  width: 54px;
+  width: 36px;
+  text-align: center;
+  font-size: 11px;
 }
+
 .font-sel:disabled,
 .size-sel:disabled {
   opacity: 0.45;
   cursor: default;
 }
 
-.spacer {
-  flex: 1;
-  min-width: 8px;
+@media (max-width: 1400px) {
+  .font-sel {
+    width: 78px;
+  }
 }
 
-/* Keeps the toolbar on one row down to the 1100 px minimum window width. */
-@media (max-width: 1400px) {
-  .toolbar .btn {
-    padding: 5px 7px;
-  }
-  .toolbar .btn span {
-    display: none;
-  }
-  .font-sel {
-    width: 104px;
-  }
+/* Indian Languages Selector Tool */
+.lang-tool-container {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 3px 0 5px;
+  background: rgba(14, 124, 134, 0.08);
+  border: 1px solid rgba(14, 124, 134, 0.25);
+  border-radius: 9999px;
+  margin-left: 1px;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.lang-tool-container:hover {
+  background: rgba(14, 124, 134, 0.14);
+  border-color: rgba(14, 124, 134, 0.4);
+}
+
+.lang-tool-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #0e7c86;
+  flex: none;
+}
+
+.toolbar .lang-sel {
+  height: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  padding: 0 1px;
+  width: auto;
+  max-width: 58px;
+}
+
+.toolbar .lang-sel option {
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 11.5px;
+}
+
+/* Eye-catching prominent feature buttons for Pencil Draw & Shapes */
+.feature-btn-grp {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(2, 132, 199, 0.08);
+  padding: 1px 3px;
+  border-radius: 9999px;
+  border: 1px solid rgba(2, 132, 199, 0.28);
+  box-shadow: 0 1px 2px rgba(2, 132, 199, 0.1);
+  flex: none;
+}
+
+:root[data-theme='dark'] .feature-btn-grp {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+.feature-btn-wrap {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+}
+
+.feature-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: #ffffff;
+  border: 1px solid rgba(2, 132, 199, 0.32);
+  color: #0369a1;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  transition: all 0.15s ease;
+  user-select: none;
+  white-space: nowrap;
+}
+
+:root[data-theme='dark'] .feature-tool-btn {
+  background: #1e293b;
+  border-color: rgba(56, 189, 248, 0.3);
+  color: #38bdf8;
+}
+
+.feature-tool-btn:hover {
+  background: #f0f9ff;
+  border-color: #0284c7;
+  color: #0284c7;
+  box-shadow: 0 2px 4px rgba(2, 132, 199, 0.2);
+  transform: translateY(-0.5px);
+}
+
+.feature-tool-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+  box-shadow: 0 2px 5px rgba(2, 132, 199, 0.38);
+}
+
+.feature-tool-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 24px;
+  border: 1px solid rgba(2, 132, 199, 0.32);
+  border-left: none;
+  border-radius: 0 5px 5px 0;
+  background: #ffffff;
+  color: #0369a1;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  padding: 0;
+}
+
+:root[data-theme='dark'] .feature-tool-arrow {
+  background: #1e293b;
+  border-color: rgba(56, 189, 248, 0.3);
+  color: #38bdf8;
+}
+
+.feature-tool-arrow:hover,
+.feature-tool-arrow.open {
+  background: #f0f9ff;
+  color: #0284c7;
+}
+
+.feature-btn-wrap:has(.feature-tool-arrow) .pencil-btn,
+.feature-btn-wrap:has(.feature-tool-arrow) .headline-btn,
+.feature-btn-wrap:has(.feature-tool-arrow) .paragraph-btn {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.feature-menu-pop {
+  min-width: 140px;
+  padding: 2px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.feature-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: transparent;
+  border: none;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.12s ease;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.feature-menu-item:hover {
+  background: var(--toolbar-btn-hover);
+  color: #0284c7;
+}
+
+.feature-menu-item.active {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0284c7;
+  font-weight: 700;
+}
+
+.feature-menu-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 3px 0;
 }

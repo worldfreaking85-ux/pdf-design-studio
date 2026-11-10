@@ -1,0 +1,28 @@
+.normal-color-indicator-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.text-color-letter {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  font-family: var(--font-ui), system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+  letter-spacing: -0.5px;
+}
+
+.normal-color-bar {
+  display: block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.normal-color-popover {
+  padding: 6px;
+  min-width: 190px;
+}

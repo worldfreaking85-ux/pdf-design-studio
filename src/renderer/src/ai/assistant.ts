@@ -14,7 +14,7 @@ import type { Block, NewsItem, TextBlock } from '@/editor/model/types'
 import { findNews } from '@/editor/news'
 import { activeLayerId } from '@/editor/state'
 import { capturePage, scrollPageIntoView } from '@/editor/viewport'
-import { CATEGORY_COLOR } from '@/editor/paperStyle'
+import { CATEGORY_COLOR, PASTEL_BORDER_COLORS } from '@/editor/paperStyle'
 import { setStoryCategory, type DesignedStory } from '@/editor/stories'
 import { useChat } from '@/store/chatStore'
 import { useDesign } from '@/store/designStore'
@@ -55,16 +55,20 @@ function toLayout(name: string | null | undefined): LeadLayout | null {
 function toDesignPlan(plan: AiPagePlan, news: readonly NewsItem[]): PlannedDesign {
   const categoryOf: Record<string, NewsCategory> = {}
   const planned: DesignPlan['stories'] = {}
+  const newsMap = new Map(news.map((n) => [n.id, n]))
   for (const s of plan.stories) {
+    const item = newsMap.get(s.id)
     if (CATEGORIES.includes(s.category as NewsCategory)) categoryOf[s.id] = s.category as NewsCategory
+    const customHeadline = item?.headline?.trim()
+    const customDeck = item?.deck?.trim()
     planned[s.id] = {
       importance: s.importance,
-      headline: s.headline.trim(),
+      headline: customHeadline || s.headline.trim(),
       area: s.size?.area ?? null,
       text: s.text,
       jumpHead: s.jump_head?.trim(),
       repeatOf: s.repeat_of,
-      deck: s.deck,
+      deck: customDeck || s.deck,
       highlights: s.highlights,
       clip: s.clip ?? null,
       headlineOptions: s.headline_options ?? [],
@@ -253,7 +257,9 @@ function pagePlanText(pages: readonly number[] | undefined, spaceDecision?: Edit
   if (!pages?.length) return ''
   let text = `I measured all the news first and it needs ${plural(pages.length, 'page')}; I’ll create and use only those pages. `
   if (spaceDecision?.required) {
-    text += `\n[స్పేస్ నివేదిక]: ${spaceDecision.message}\n`
+    text += `\n\n⚠️ [ఎడిషన్ స్పేస్ బ్యాలెన్సింగ్ నివేదిక]:\n${spaceDecision.message}\n` +
+      spaceDecision.options.map((opt) => `  • ${opt.label}: ${opt.description}`).join('\n') +
+      '\n'
   }
   return text
 }
@@ -570,6 +576,7 @@ function doneText(checked: Checked, plan: PlannedDesign | undefined, undo = 'Ctr
       ? `${result.repeats.map((r) => `News ${r.n}`).join(', ')} ${result.repeats.length === 1 ? 'was' : 'were'} the same as ` +
         `${result.repeats.map((r) => `News ${r.of}`).join(', ')}, so each is printed once. `
       : '') +
+    '\n🎨 [ఎడిటోరియల్ ఆర్ట్ డైరెక్షన్]: అథెంటిక్ బ్లాక్ హెడ్‌లైన్స్, పేజీకి గరిష్టంగా 2 వార్తలకే నిర్దేశిత పాస్టెల్ బ్యాక్‌గ్రౌండ్ రంగులు (మిగిలినవి క్లీన్ వైట్ పేపర్), ఫోటో షేప్స్, పేజీల వారీగా U-Shape & L-Shape టెక్స్ట్ రాపింగ్ వర్తింపజేయబడ్డాయి.\n\n' +
     spaceNotice +
     'Click the designed-news icon (page with a sparkle) next to “News article” to see every designed story — click the pencil on any story you don’t like and fix it with the tools. ' +
     `I’ll watch your edits and learn from them. ${undo}\n\n` +
@@ -580,7 +587,7 @@ function doneText(checked: Checked, plan: PlannedDesign | undefined, undo = 'Ctr
 }
 
 
-/** Editorial styling: crisp white paper background, with section colors applied to borders, kickers, and headline accents. */
+/** Editorial styling: section colors applied to category kickers and boxed borders; headlines remain authoritative black. */
 function applyMatchingColors(pageIds: readonly string[]): void {
   const wanted = new Set(pageIds)
   useDocument.getState().commit((doc) => ({
@@ -593,19 +600,28 @@ function applyMatchingColors(pageIds: readonly string[]): void {
           if (!block.story || !CATEGORIES.includes(block.story.category as NewsCategory)) return block
           const accent = CATEGORY_COLOR[block.story.category as NewsCategory]
           if (block.type === 'shape' && block.story.role === 'panel') {
-            return { ...block, fill: null, stroke: accent, strokeWidth: 1.5 }
+            // Keep the story background pastel fill intact; stroke with matching pastel border
+            if (block.fill) {
+              const strokeColor = PASTEL_BORDER_COLORS[block.fill] ?? accent
+              return {
+                ...block,
+                stroke: strokeColor,
+                strokeWidth: 1.5
+              }
+            }
+            return block
           }
           if (block.type === 'text') {
             if (block.story.role === 'kicker') {
               return { ...block, style: { ...block.style, color: accent } }
             }
             if (block.story.role === 'headline') {
-              // Maintain crisp white ink on solid reverse banners
-              if (block.style.fill && block.style.color === '#ffffff') return block
-              // Remove unwanted cream background
-              const cleanFill = block.style.fill === '#fef3c7' ? null : block.style.fill
-              // Apply the authentic section/category color to headline
-              return { ...block, style: { ...block.style, fill: cleanFill, color: accent } }
+              // Maintain crisp white ink on solid reverse banners (e.g. red lead banner) and ensure center alignment
+              if (block.style.fill && block.style.color === '#ffffff') {
+                return { ...block, style: { ...block.style, align: 'center' } }
+              }
+              // Keep headlines in crisp, authoritative broadsheet black ink and centered
+              return { ...block, style: { ...block.style, color: '#111111', fill: null, align: 'center' } }
             }
           }
           return block
@@ -678,10 +694,14 @@ export async function answerDesign(messageId: string, allow: boolean): Promise<v
       )[1]
     }
     const checked = await artDirector(first, plan, categoryOf, news)
-    askForColor(typingId!, doneText(checked, plan), checked.result)
+    const doc = useDocument.getState().doc
+    const pageIds = [...new Set(checked.result.pages)].map((n) => doc.pages[n - 1]?.id).filter((id): id is string => !!id)
+    applyMatchingColors(pageIds)
+    useChat.getState().replace(typingId!, { role: 'ai', kind: 'text', text: doneText(checked, plan) })
   } catch (err) {
     console.error(err)
-    useChat.getState().replace(typingId!, { role: 'ai', kind: 'text', text: 'Sorry, something went wrong while designing. The pages were not changed.' })
+    const errMessage = (err as Error)?.message || String(err)
+    useChat.getState().replace(typingId!, { role: 'ai', kind: 'text', text: `Sorry, something went wrong while designing: ${errMessage}. The pages were not changed.` })
   } finally {
     useChat.getState().setBusy(false)
   }

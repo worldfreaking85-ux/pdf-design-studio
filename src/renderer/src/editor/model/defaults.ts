@@ -93,10 +93,10 @@ const BASE_TEXT: TextStyle = {
 export const TEXT_PRESETS: Record<TextRole, { label: string; text: string; span: number; style: Partial<TextStyle> }> = {
   textbox: { label: 'Text box', text: 'Type here — Double-click to edit', span: 2, style: {} },
   headline: {
-    label: 'Headline',
+    label: 'Title / Headline',
     text: 'Main Headline Goes Here',
     span: 4,
-    style: { fontFamily: fontValue('Ramabhadra'), fontSize: 56, lineHeight: 1.15 }
+    style: { fontFamily: fontValue('Ramabhadra'), fontSize: 56, lineHeight: 1.15, align: 'center' }
   },
   subtitle: {
     label: 'Subtitle',
@@ -105,10 +105,10 @@ export const TEXT_PRESETS: Record<TextRole, { label: string; text: string; span:
     style: { fontFamily: fontValue('Mandali'), fontSize: 26, lineHeight: 1.3, color: '#344054' }
   },
   body: {
-    label: 'Body text',
+    label: 'Paragraph',
     text: 'Story text goes here. Double-click to edit.',
     span: 2,
-    style: { fontFamily: fontValue('Noto Serif Telugu'), fontSize: 14, lineHeight: 1.6, align: 'justify', indent: 16, paragraphSpacing: 6 }
+    style: { fontFamily: fontValue('Noto Serif Telugu'), fontSize: 14, lineHeight: 1.6, align: 'justify', indent: 16, paragraphSpacing: 4 }
   },
   caption: {
     label: 'Caption',

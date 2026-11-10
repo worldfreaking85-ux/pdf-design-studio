@@ -1,13 +1,15 @@
-import { designNews, validateLayoutGeometry, type DesignResult } from './autoLayout'
+import { designNews, validateLayoutGeometry, getStoryWrapMode, type DesignResult } from './autoLayout'
 import { makeText } from './model/defaults'
-import type { Block, NewsItem } from './model/types'
+import type { Block, NewsItem, ShapeBlock } from './model/types'
 import { textOverflow } from './textMeasure'
 import { useDocument } from '@/store/documentStore'
 import {
   splitHeadline,
+  condenseHeadline,
   isApprovedHeadlineFont,
   isApprovedHeadlineColor,
-  DAILY_BROADSHEET_PROFILE
+  DAILY_BROADSHEET_PROFILE,
+  NEWSPAPER_PASTEL_TINTS
 } from './paperStyle'
 import { sanitizeMemory } from '@/ai/memory'
 
@@ -76,6 +78,74 @@ export async function runAutoLayoutRegressionTests(): Promise<{ tests: string[];
   assert(isApprovedHeadlineColor('#111111'), '#111111 black ink must be approved')
   assert(!isApprovedHeadlineColor('#0e7c86'), 'Teal/quote color must NOT be approved for general headlines')
 
+  // Pastel Background Tints Check
+  assert(NEWSPAPER_PASTEL_TINTS.lightBlue === '#eaf2f8', 'Page 1/3 primary pastel tint must be Light Blue #eaf2f8')
+  assert(NEWSPAPER_PASTEL_TINTS.lightGreen === '#edf7ee', 'Page 1/3 secondary pastel tint must be Light Green #edf7ee')
+  assert(NEWSPAPER_PASTEL_TINTS.lightCream === '#faf2e6', 'Page 2/4 primary pastel tint must be Light Cream #faf2e6')
+  assert(NEWSPAPER_PASTEL_TINTS.lightPink === '#fdf0f2', 'Page 2/4 secondary pastel tint must be Light Pink #fdf0f2')
+
+  // Wrap Mode Rules across Pages Check
+  const testStory = (intent: 'u_shape' | 'l_shape' | 'standard'): Parameters<typeof getStoryWrapMode>[0] => ({
+    item: { id: 'wrap-test', n: 1, text: 'text', images: ['img-1'] },
+    category: 'general' as const,
+    headline: 'test',
+    eyebrow: '',
+    main: 'test',
+    body: 'long body text for wrap test',
+    importance: 8,
+    area: null,
+    deck: '',
+    highlights: [],
+    shape: 'rectangle' as const,
+    layoutIntent: intent,
+    columnsRecommended: 3,
+    tier: 3,
+    photoFirst: false,
+    options: [],
+    clip: 'medium',
+    jumpHead: '',
+    accent: 'none',
+    tag: '',
+    caption: '',
+    composition: 'feature' as const,
+    imageTreatment: 'none' as const
+  })
+
+  const testStoryNoImg = (intent: 'u_shape' | 'l_shape' | 'standard'): Parameters<typeof getStoryWrapMode>[0] => ({
+    ...testStory(intent),
+    item: { id: 'wrap-no-img', n: 2, text: 'text', images: [] }
+  })
+
+  // Page 1: BOTH U-shape and L-shape allowed (L-shape allowed with or without image)
+  assert(getStoryWrapMode(testStory('u_shape'), 3, false, 1) === 'u_shape', 'Page 1 must allow U-shape')
+  assert(getStoryWrapMode(testStory('l_shape'), 2, false, 1) === 'l_shape', 'Page 1 must allow L-shape with image')
+  assert(getStoryWrapMode(testStoryNoImg('l_shape'), 2, false, 1) === 'l_shape', 'Page 1 must allow L-shape without image')
+
+  // Page 2: ONLY U-shape allowed, L-shape strictly blocked
+  assert(getStoryWrapMode(testStory('u_shape'), 3, false, 2) === 'u_shape', 'Page 2 must allow U-shape')
+  assert(getStoryWrapMode(testStory('l_shape'), 2, false, 2) === 'none', 'Page 2 must strictly BLOCK L-shape')
+  assert(getStoryWrapMode(testStoryNoImg('l_shape'), 2, false, 2) === 'none', 'Page 2 must strictly BLOCK L-shape without image')
+
+  // Page 3: ONLY L-shape allowed, U-shape strictly blocked (L-shape allowed with or without image)
+  assert(getStoryWrapMode(testStory('l_shape'), 2, false, 3) === 'l_shape', 'Page 3 must allow L-shape with image')
+  assert(getStoryWrapMode(testStoryNoImg('l_shape'), 2, false, 3) === 'l_shape', 'Page 3 must allow L-shape without image')
+  assert(getStoryWrapMode(testStory('u_shape'), 3, false, 3) === 'none', 'Page 3 must strictly BLOCK U-shape')
+
+  // Page 4: ONLY U-shape allowed, L-shape strictly blocked
+  assert(getStoryWrapMode(testStory('u_shape'), 3, false, 4) === 'u_shape', 'Page 4 must allow U-shape')
+  assert(getStoryWrapMode(testStory('l_shape'), 2, false, 4) === 'none', 'Page 4 must strictly BLOCK L-shape')
+
+  // Page 5: ONLY L-shape allowed, U-shape strictly blocked
+  assert(getStoryWrapMode(testStory('l_shape'), 2, false, 5) === 'l_shape', 'Page 5 must allow L-shape')
+  assert(getStoryWrapMode(testStoryNoImg('l_shape'), 2, false, 5) === 'l_shape', 'Page 5 must allow L-shape without image')
+  assert(getStoryWrapMode(testStory('u_shape'), 3, false, 5) === 'none', 'Page 5 must strictly BLOCK U-shape')
+
+  // Strict Shape Cap Per Page checks:
+  assert(getStoryWrapMode(testStory('u_shape'), 3, false, 2, { uCount: 1, lCount: 0 }) === 'none', 'Page 2 must cap U-shapes to at most 1 per page')
+  assert(getStoryWrapMode(testStory('l_shape'), 2, false, 3, { uCount: 0, lCount: 1 }) === 'none', 'Page 3 must cap L-shapes to at most 1 per page')
+  assert(getStoryWrapMode(testStory('u_shape'), 3, false, 1, { uCount: 1, lCount: 0 }) === 'none', 'Page 1 must cap U-shapes to at most 1')
+  assert(getStoryWrapMode(testStory('l_shape'), 2, false, 1, { uCount: 0, lCount: 1 }) === 'none', 'Page 1 must cap L-shapes to at most 1')
+
   // splitHeadline anti-repetition check
   const splitKicker = splitHeadline('ఆసియా పారా గేమ్స్: దీప్తికి స్వర్ణం')
   assert(splitKicker.eyebrow === 'ఆసియా పారా గేమ్స్' && splitKicker.main === 'దీప్తికి స్వర్ణం', 'Kicker with colon must be cleanly separated')
@@ -85,6 +155,22 @@ export async function runAutoLayoutRegressionTests(): Promise<{ tests: string[];
 
   const splitUnified = splitHeadline('సంక్షేమం, అభివృద్ధి.. సరిజోడుగా')
   assert(splitUnified.eyebrow === '' && splitUnified.main === 'సంక్షేమం, అభివృద్ధి.. సరిజోడుగా', 'Unified rhetorical headline must be kept intact')
+
+  // Medium-short impressive headline checks
+  const flightHead = condenseHeadline('టేకాఫ్ అయిన ఐదు నిమిషాలకే విమానంలో సాంకేతిక సమస్య తలెత్తినట్టు తెలుస్తోంది')
+  assert(flightHead === 'టేకాఫ్ అయిన ఐదు నిమిషాలకే విమానంలో సాంకేతిక సమస్య', `Expected trimmed flight headline, got: ${flightHead}`)
+  assert(flightHead.split(/\s+/).length <= 7, 'Headline must be at most 7 words')
+
+  const crimeHead = condenseHeadline('చిత్తూరు జిల్లా కుప్పంలో దారుణ ఘటన వెలుగులోకి వచ్చింది')
+  assert(crimeHead === 'చిత్తూరు జిల్లా కుప్పంలో దారుణ ఘటన', `Expected trimmed crime headline, got: ${crimeHead}`)
+  assert(crimeHead.split(/\s+/).length <= 7, 'Crime headline must be at most 7 words')
+
+  const accidentHead = condenseHeadline('హైదరాబాద్ శివారులో ఘోర రోడ్డు ప్రమాదం చోటు చేసుకుంది')
+  assert(accidentHead === 'హైదరాబాద్ శివారులో ఘోర రోడ్డు ప్రమాదం', `Expected preserved accident headline, got: ${accidentHead}`)
+
+  // 2-column wrap check: Page 1 and Page 2 must allow U-shape on 2-col span
+  assert(getStoryWrapMode(testStory('u_shape'), 2, false, 1) === 'u_shape', 'Page 1 must allow U-shape on 2 cols')
+  assert(getStoryWrapMode(testStory('u_shape'), 2, false, 2) === 'u_shape', 'Page 2 must allow U-shape on 2 cols')
 
   // Memory sanitization guard check
   const dirtyMemory = {
@@ -119,8 +205,52 @@ export async function runAutoLayoutRegressionTests(): Promise<{ tests: string[];
       news,
       Object.fromEntries(news.map((item) => [item.id, 'general' as const])),
       plan,
-      { dryRun: true, run: 1 }
+      { dryRun: false, run: 1 }
     )
+    const designedDoc = useDocument.getState().doc
+    for (const page of designedDoc.pages) {
+      const pageN = designedDoc.pages.indexOf(page) + 1
+      const panelBlocks = page.blocks.filter((b): b is ShapeBlock => b.type === 'shape' && b.story?.role === 'panel')
+      assert(panelBlocks.length <= 2, `Page ${pageN} must have at most 2 colored panel blocks, found ${panelBlocks.length}`)
+      if (pageN % 2 === 1) {
+        for (const p of panelBlocks) {
+          assert(
+            p.fill === NEWSPAPER_PASTEL_TINTS.lightBlue || p.fill === NEWSPAPER_PASTEL_TINTS.lightGreen,
+            `Odd Page ${pageN} must only have Light Blue or Light Green pastel fill, got ${p.fill}`
+          )
+        }
+      } else {
+        for (const p of panelBlocks) {
+          assert(
+            p.fill === NEWSPAPER_PASTEL_TINTS.lightCream || p.fill === NEWSPAPER_PASTEL_TINTS.lightPink,
+            `Even Page ${pageN} must only have Light Cream or Light Pink pastel fill, got ${p.fill}`
+          )
+        }
+      }
+      const headlines = page.blocks.filter((b) => b.type === 'text' && (b.story?.role === 'headline' || b.story?.role === 'eyebrow'))
+      for (const h of headlines) {
+        if (h.type === 'text' && !(h.style.fill && h.style.color === '#ffffff')) {
+          assert(h.style.color === '#111111', `Headline must be black ink #111111, got ${h.style.color}`)
+          assert(!h.style.fill, `Headline must have null fill, got ${h.style.fill}`)
+        }
+      }
+
+      // Assert that continuation stories NEVER have duplicate images:
+      const jumpBlocks = page.blocks.filter((b) => b.type === 'text' && b.story?.role === 'jump' && b.text.includes('తరువాయి'))
+      for (const jb of jumpBlocks) {
+        const contNewsId = jb.story?.newsId
+        const imageForCont = page.blocks.filter((b) => b.type === 'image' && b.story?.newsId === contNewsId)
+        assert(imageForCont.length === 0, `Continuation story ${contNewsId} on page ${pageN} must NOT have duplicate image blocks`)
+      }
+
+      // Assert that body blocks have justified alignment for broadsheet columns:
+      const bodyBlocks = page.blocks.filter((b) => b.type === 'text' && b.story?.role === 'body')
+      for (const bb of bodyBlocks) {
+        if (bb.type === 'text') {
+          assert(bb.style.align === 'justify', `Body text must be justified for authentic newspaper columns, got ${bb.style.align}`)
+        }
+      }
+    }
   } finally {
     useDocument.getState().load(snapshot)
   }

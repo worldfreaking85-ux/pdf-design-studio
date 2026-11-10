@@ -1,10 +1,26 @@
 node_modules/
 out/
 release/
+dist/
 *.log
 .DS_Store
 
-# Example newspapers are large and may be copyrighted; the folder layout stays in git
+# Python
+.venv/
+venv/
+backend/.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Databases & local scratch
+*.db
+*.sqlite
+*.sqlite3
+scratch_*.py
+
+# Example newspapers and media
 references/**/*.pdf
 references/**/*.jpg
 references/**/*.jpeg
@@ -12,3 +28,8 @@ references/**/*.png
 references/**/*.webp
 references/**/*.tif
 references/**/*.tiff
+references/**/*.zip
+references/**/*.m4a
+references/**/*.mp3
+references/**/*.csv
+

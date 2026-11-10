@@ -30,7 +30,7 @@ MAX_HIGHLIGHTS = 4
 # Fewer facts than this read better in the text than as a bullet box.
 MIN_HIGHLIGHTS = 3
 CLIPS = {"large", "medium", "small"}
-SHAPES = {"rectangle", "rounded", "circle"}
+SHAPES = {"rectangle", "rounded", "circle", "arch", "oval", "pill", "hexagon"}
 MAX_HEADLINE = 160
 MAX_OPTIONS = 3
 MAX_FRONT = 12
@@ -120,13 +120,19 @@ def _story(news: NewsIn, raw: dict[str, Any], known: set[str], learned: dict[str
             else ("feature" if news.images >= 2 or category in {"movies", "sports"} else "brief" if len(news.text) < 500 else "secondary")
         ),
         image_treatment=(
-            "collage_grid" if news.images >= 4
+            raw.get("image_treatment")
+            if raw.get("image_treatment") in {"u_shape", "l_shape", "inset_portrait", "side_by_side", "collage_grid", "hero_with_companions", "full_width"}
+            else "collage_grid" if news.images >= 4
             else "hero_with_companions" if news.images == 3
             else "side_by_side" if news.images == 2
-            else ("inset_portrait" if raw.get("photo_shape") == "circle" else "full_width") if news.images == 1
+            else ("inset_portrait" if raw.get("photo_shape") == "circle" else ("u_shape" if importance >= 8 else "l_shape")) if news.images == 1
             else "none"
         ),
-        layout_intent=str(raw.get("layout_intent") or "standard"),
+        layout_intent=(
+            raw.get("layout_intent")
+            if raw.get("layout_intent") in {"standard", "u_shape", "l_shape", "boxed"}
+            else ("u_shape" if importance >= 8 and news.images == 1 else "l_shape" if news.images == 1 else "standard")
+        ),
         columns_recommended=(
             int(raw["columns_recommended"]) if str(raw.get("columns_recommended", "")).isdigit() and int(raw["columns_recommended"]) in {2, 3, 4, 6}
             else None

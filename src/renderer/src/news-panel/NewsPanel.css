@@ -2,57 +2,183 @@
   border-right: 1px solid var(--line);
 }
 
+/* ---------- Dedicated Newspaper Header Section ---------- */
+.news-header-section {
+  flex: none;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.newspaper-header-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.newspaper-header-card:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px rgba(14, 124, 134, 0.12);
+}
+
+.newspaper-header-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.nhc-icon-badge {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  transition: transform 0.18s ease;
+}
+
+.newspaper-header-card:hover .nhc-icon-badge {
+  transform: scale(1.06);
+}
+
+.nhc-icon-badge .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.nhc-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.nhc-overline {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--accent);
+  line-height: 1.1;
+}
+
+.nhc-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+
+.nhc-meta {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.1;
+}
+
+.nhc-action {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  transition: all 0.18s ease;
+}
+
+.newspaper-header-card:hover .nhc-action {
+  color: var(--accent);
+  transform: translateX(1px);
+}
+
+.nhc-action .icon {
+  width: 13px;
+  height: 13px;
+}
+
 .side-head {
   position: relative;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 6px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--line);
+  box-sizing: border-box;
 }
 .side-title {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+}
+.side-title-text {
   font-size: 13px;
   font-weight: 800;
+  white-space: nowrap;
+  color: var(--ink);
 }
 .news-total {
-  min-width: 20px;
-  padding: 0 6px;
+  min-width: 18px;
+  padding: 0 5px;
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 11px;
-  line-height: 18px;
+  font-weight: 700;
+  line-height: 16px;
   text-align: center;
+  flex: none;
+}
+.side-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
 }
 .fab {
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  border: none;
+  border-radius: 7px;
   background: var(--accent);
   color: #fff;
-  box-shadow: 0 4px 12px rgba(14, 124, 134, 0.2);
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(14, 124, 134, 0.25);
+  transition: filter 0.15s ease;
 }
 .fab .icon {
-  width: 19px;
-  height: 19px;
+  width: 15px;
+  height: 15px;
   stroke-width: 2.2;
 }
 .fab:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.1);
 }
 
 /* ---------- Paper size (opens under the whole header) ---------- */
 .side-head .paper-dd {
   position: static;
-  margin-left: auto;
+  margin-left: 0;
 }
 .side-head .paper-dd .dd-pop {
   left: 8px;
@@ -60,24 +186,30 @@
   top: calc(100% - 2px);
   min-width: 0;
 }
-.paper-btn {
-  width: 36px;
-  height: 36px;
+.paper-btn,
+.header-menu-btn {
+  width: 28px;
+  height: 28px;
+  flex: none;
   display: grid;
   place-items: center;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 7px;
   color: var(--accent);
   background: var(--panel);
+  cursor: pointer;
+  transition: all 0.15s ease;
 }
 .paper-btn:hover,
-.paper-btn.on {
+.paper-btn.on,
+.header-menu-btn:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-.paper-btn .icon {
-  width: 19px;
-  height: 19px;
+.paper-btn .icon,
+.header-menu-btn .icon {
+  width: 15px;
+  height: 15px;
 }
 .paper-menu {
   display: grid;
@@ -139,15 +271,17 @@
 /* ---------- Designed-news toggle (next to the title) ---------- */
 .designed-btn {
   position: relative;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   flex: none;
   display: grid;
   place-items: center;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 7px;
   color: var(--accent);
   background: var(--panel);
+  cursor: pointer;
+  transition: all 0.15s ease;
 }
 .designed-btn:hover,
 .designed-btn.on {

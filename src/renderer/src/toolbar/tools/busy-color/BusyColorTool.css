@@ -1,0 +1,115 @@
+.busy-color-indicator-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.busy-color-bar {
+  display: block;
+  width: 15px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.busy-color-popover {
+  padding: 6px;
+  min-width: 190px;
+}
+
+.color-popover-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.color-popover-hint {
+  font-size: 11px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 4px 8px;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+
+.color-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.color-preset-circle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 0.1s ease;
+  padding: 0;
+}
+
+.color-preset-circle:hover {
+  transform: scale(1.15);
+  border-color: var(--ink);
+}
+
+.color-preset-circle.active {
+  box-shadow: 0 0 0 2px var(--accent);
+  border-color: #ffffff;
+}
+
+.none-slash {
+  color: #ef4444;
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.custom-color-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.custom-color-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.custom-color-input {
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+  background: transparent;
+}
+
+.clear-color-btn {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.clear-color-btn:hover {
+  color: var(--ink);
+  background: var(--line);
+}

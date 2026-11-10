@@ -95,3 +95,145 @@
   place-items: center;
   margin: 0 auto 12px;
 }
+
+.auth-step-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.auth-step-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line, #e2e8f0);
+  transition: all 0.2s ease;
+}
+
+.auth-step-dot.active {
+  background: var(--accent, #2563eb);
+  width: 24px;
+  border-radius: 4px;
+}
+
+.auth-otp-input {
+  width: 100%;
+  height: 48px;
+  text-align: center;
+  font-size: 22px;
+  letter-spacing: 8px;
+  font-weight: 700;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--ink);
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.auth-otp-input:focus {
+  border-color: var(--accent);
+}
+
+.auth-error-banner {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #ef4444;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.auth-info-banner {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(37, 99, 235, 0.08);
+  border: 1px solid rgba(37, 99, 235, 0.2);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.auth-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(16, 185, 129, 0.15);
+  color: #10b981;
+}
+
+.auth-otp-badge-card {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(99, 102, 241, 0.08));
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.auth-otp-badge-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.auth-otp-badge-icon {
+  font-size: 14px;
+}
+
+.auth-otp-badge-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--accent, #2563eb);
+}
+
+.auth-otp-badge-center {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--panel-2, #fff);
+  border-radius: 6px;
+  border: 1px dashed rgba(37, 99, 235, 0.4);
+}
+
+.auth-otp-display-code {
+  font-family: monospace;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  color: var(--ink, #1e293b);
+}
+
+.auth-otp-copy-btn {
+  background: var(--accent, #2563eb);
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.auth-otp-copy-btn:hover {
+  opacity: 0.9;
+}
+
+.auth-otp-badge-desc {
+  font-size: 11px;
+  color: var(--muted, #64748b);
+  margin: 0;
+  line-height: 1.4;
+}
+
+

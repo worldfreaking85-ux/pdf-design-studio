@@ -13,11 +13,40 @@ export const ImageContent = memo(function ImageContent({ block }: { block: Image
   const transformed = zoom !== 1 || panX !== 0 || panY !== 0
   const focused = fit === 'cover' && block.focusX !== undefined
   const [posX, posY] = focused ? coverPosition(block.naturalW, block.naturalH, block.w, block.h, block.focusX, block.focusY) : [50, 50]
-  const radius =
-    block.shape === 'circle' ? '50%' : block.shape === 'rounded' ? `${Math.round(Math.min(block.w, block.h) * ROUNDED)}px` : undefined
+  let radius: string | undefined
+  let clipPath: string | undefined
+
+  switch (block.shape) {
+    case 'circle':
+    case 'oval':
+      radius = '50%'
+      break
+    case 'rounded':
+      radius = `${Math.round(Math.min(block.w, block.h) * ROUNDED)}px`
+      break
+    case 'arch':
+      radius = `${Math.round(block.w / 2)}px ${Math.round(block.w / 2)}px 0 0`
+      break
+    case 'pill':
+      radius = '9999px'
+      break
+    case 'hexagon':
+      clipPath = 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)'
+      break
+    default:
+      radius = undefined
+      break
+  }
 
   return (
-    <div className="img-frame" style={{ border: borderWidth ? `${borderWidth}px solid ${borderColor}` : undefined, borderRadius: radius }}>
+    <div
+      className="img-frame"
+      style={{
+        border: borderWidth ? `${borderWidth}px solid ${borderColor}` : undefined,
+        borderRadius: radius,
+        clipPath
+      }}
+    >
       {url ? (
         <img
           src={url}
@@ -27,7 +56,8 @@ export const ImageContent = memo(function ImageContent({ block }: { block: Image
           style={{
             objectFit: fit,
             objectPosition: focused ? `${posX}% ${posY}%` : undefined,
-            transform: transformed ? `translate(${panX}%, ${panY}%) scale(${zoom})` : undefined
+            transform: transformed ? `translate(${panX}%, ${panY}%) scale(${zoom})` : undefined,
+            borderRadius: radius
           }}
         />
       ) : (
