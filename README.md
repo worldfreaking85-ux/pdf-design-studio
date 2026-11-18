@@ -1,4 +1,4 @@
-# NewsDesk — AI Newspaper & E-Paper Design Studio
+# 📰 NewsDesk — AI Newspaper & E-Paper Design Studio
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
@@ -6,11 +6,18 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Python-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 
-> **NewsDesk** is a professional AI-powered Telugu & bilingual broadsheet newspaper typesetting, pagination, and e-paper studio. It combines an **Electron + React 19 + TypeScript** desktop application, an integrated **Mandalam E-Paper Templates Studio** with a millimeter grid engine, and a local **Python FastAPI + AI/ML** backend (PaddleOCR, Whisper, YOLO, Gemini AI).
+> ✨ **NewsDesk** is a professional AI-powered Telugu & bilingual broadsheet newspaper typesetting, pagination, and e-paper studio. It combines an **Electron + React 19 + TypeScript** desktop application, an integrated **Mandalam E-Paper Templates Studio** with a millimeter grid engine, and a local **Python FastAPI + AI/ML** backend (PaddleOCR, Whisper, YOLO, Gemini AI).
+
+### 👥 Authors & Creators
+
+| ✨ Creator | 💼 Role | 🛠️ Focus Areas |
+| :--- | :--- | :--- |
+| 👨‍💻 **Vamshi Batthula** | **Co-Author & Creator** | 🏗️ Architecture, AI Newspaper Studio & Full-Stack Engineering |
+| 👩‍💻 **Vaishnavi Pogula** | **Co-Author & Creator** | 🎨 Product Design, Editorial Templates & System Engineering |
 
 ---
 
-## 1. End-to-End Application Workflow
+## 1. 🔄 End-to-End Application Workflow
 
 ```mermaid
 flowchart TD
@@ -48,7 +55,7 @@ flowchart TD
 
 ---
 
-## 2. System Architecture Diagram
+## 2. 🏗️ System Architecture Diagram
 
 ```mermaid
 flowchart TD
@@ -94,7 +101,7 @@ flowchart TD
 
 ---
 
-## 3. Project Structure & Module Guide
+## 3. 📂 Project Structure & Module Guide
 
 ### Root Configuration
 | File | Purpose |
@@ -155,7 +162,7 @@ flowchart TD
 
 ---
 
-## 4. Getting Started
+## 4. 🚀 Getting Started
 
 ### Prerequisites
 * **Node.js** 20+ (22.13+ recommended)
@@ -191,13 +198,7 @@ npm run dist
 
 ---
 
-## 5. Authors
-
-* **Vamshi Batthula** — Co-Author & Creator
-* **Vaishnavi Pogula** — Co-Author & Creator
-
----
-
-## 6. License
+## 5. 📜 License
 
 This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for full details.
+Copyright © 2026 **Vamshi Batthula** & **Vaishnavi Pogula**.
