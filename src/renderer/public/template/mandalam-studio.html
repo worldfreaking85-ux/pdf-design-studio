@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mandalam E-Paper Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;700;900&family=Noto+Serif+Telugu:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mandalam-studio.css">
+<style id="ps"></style>
+</head>
+<body>
+<div id="htop"><div class="home-header">
+  <div class="home-nav-controls"><button id="pageBack" class="home-back" title="Go back" aria-label="Go back" hidden>←</button><button id="hmenu" class="home-menu" title="Open menu" aria-label="Open menu">☰</button></div>
+  <div class="search"><span aria-hidden="true">🔎</span><input id="q" type="text" placeholder="Search designs..." aria-label="Search designs"><button id="imp" title="Open Backup" aria-label="Open backup">📁</button></div>
+  <div id="profileArea" class="profile-area">
+    <button id="profileEdit" class="profile-edit" title="Open profile menu" aria-label="Open profile menu" aria-haspopup="menu" aria-expanded="false" aria-controls="profileDropdown"><img id="profilePhoto" alt="" hidden><span id="profileDefault" class="profile-default" aria-hidden="true">👤</span><i aria-hidden="true">✎</i></button>
+    <div id="profileDropdown" class="profile-dropdown" role="menu" aria-label="Profile menu" hidden>
+      <div id="profileIdentity" class="profile-identity" hidden><b id="profileName"></b><small>Share ID · <span id="profileId"></span></small></div>
+      <button type="button" role="menuitem" id="profileOption"><span aria-hidden="true">👤</span>Profile</button>
+      <button type="button" role="menuitem" id="shareIdOption"><span aria-hidden="true">🔗</span>Share ID</button>
+      <button type="button" role="menuitem" id="logoutOption" hidden><span aria-hidden="true">↪</span>Log out</button>
+    </div>
+  </div>
+</div></div>
+<div id="v-home" class="view">
+  <div class="tabslot" data-a=""></div>
+  <div class="srt"><span id="homeTitle">Recently Opened ↓</span><div class="view-controls"><button id="receivedBtn" class="view-label" type="button" aria-pressed="false">Received it</button><button id="vl" aria-label="List view">☰</button><button id="vg" aria-label="Grid view">▦</button></div></div>
+  <div id="grid"></div>
+  <div id="empty" hidden>No designs yet.<br>Press ＋ below to create a design or choose a template.</div>
+  <button id="o2" class="hopt">🗂 Templates</button>
+  <button id="o1" class="hopt">📄 New Design</button>
+  <button id="hfab">＋</button>
+</div>
+<div id="v-auth" class="view" hidden>
+  <section class="account-card" aria-labelledby="authTitle">
+    <button id="authBack" class="account-back" type="button">← Home</button>
+    <div class="account-intro"><span class="account-kicker">MANDALAM STUDIO</span><h1 id="authTitle">Create your account</h1><p id="authDescription">Register to get a unique 8-digit Share ID.</p></div>
+    <form id="authForm">
+      <label id="authNameRow">Your name<input id="authName" name="displayName" autocomplete="name" maxlength="60" required></label>
+      <label id="authIdRow" hidden>8-digit Share ID<input id="authId" name="shareId" inputmode="numeric" autocomplete="username" maxlength="8" pattern="[0-9]{8}"></label>
+      <label>Password<input id="authPassword" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+      <label id="authConfirmRow">Confirm password<input id="authConfirm" name="confirmPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+      <button id="authSubmit" type="submit">Register</button>
+    </form>
+    <div id="authSuccess" class="account-success" hidden>
+      <b>Registration complete</b><span>Your unique Share ID</span><code id="registeredShareId"></code>
+      <p>Share this 8-digit ID with people who should be able to send you papers.</p>
+      <button id="copyRegisteredId" type="button">Copy Share ID</button>
+      <button id="authContinue" type="button">Continue to Studio</button>
+    </div>
+    <p id="authSwitch" class="account-switch">Already registered? <button id="authSwitchButton" type="button">Log in</button></p>
+    <p id="authError" class="account-error" role="alert" hidden></p>
+  </section>
+</div>
+<button id="navBackdrop" class="nav-backdrop" aria-label="Close navigation menu" hidden></button>
+<aside id="navDrawer" aria-label="Navigation menu" aria-hidden="true" hidden>
+  <div class="nav-drawer-head"><b>Menu</b><button id="navClose" aria-label="Close menu">✕</button></div>
+  <nav class="nav-drawer-links">
+    <button type="button" data-nav="home"><span aria-hidden="true">⌂</span>Home</button>
+    <button type="button" data-nav="about"><span aria-hidden="true">ⓘ</span>About Us</button>
+    <button type="button" data-nav="login"><span aria-hidden="true">↪</span>Login</button>
+    <button type="button" data-nav="register"><span aria-hidden="true">＋</span>Register</button>
+    <button type="button" data-nav="logout" hidden><span aria-hidden="true">↪</span>Log out</button>
+  </nav>
+</aside>
+
+<div id="v-tpl" class="view" hidden>
+  <div class="tabslot" data-a="templates"></div>
+  <p class="hint">Choose a layout preview. Your newspaper opens with empty editable story slots.</p>
+  <div id="tlist"></div>
+</div>
+
+<div id="v-new" class="view" hidden>
+  <div class="bar"><button id="nb">←</button><b>New Design · Coming Soon</b></div>
+  <div class="tabslot" data-a="new"></div>
+  <div class="coming-soon"><b>New Design</b><span>Coming Soon</span></div>
+</div>
+
+<div id="v-ed" class="view" hidden>
+  <div id="hd"><div id="top"><button id="home" title="Home">🏠</button><div id="etitle"></div><button id="un">↶</button><button id="re">↷</button><button id="plus">＋</button><button id="sharePaper" title="Publish and share">↗ Share</button><button id="mn">⋮</button></div>
+  <div id="tk" aria-label="Newspaper editing toolbar">
+    <div class="tr" id="fbar">
+      <select id="fontFamily" title="Font family"><option value="Noto Serif Telugu">Telugu Serif</option><option value="Noto Sans Telugu">Telugu Sans</option><option value="Arial">Arial</option><option value="Georgia">Georgia</option></select>
+      <button data-c="bold" title="Bold"><b>B</b></button><button data-c="italic" title="Italic"><i>I</i></button><button data-c="underline" title="Underline"><u>U</u></button><button data-c="strikeThrough" title="Strikethrough"><s>S</s></button>
+      <button title="Text color" data-p="foreColor" style="color:#c0392b"><b>A</b></button><button title="Text highlight" data-p="hiliteColor" style="background:#fff3a0;color:#000">▨</button>
+      <button id="fal" title="Change text alignment">☰</button>
+      <button data-c="insertUnorderedList" title="Bulleted list">• List</button><button data-c="insertOrderedList" title="Numbered list">1. List</button>
+      <select id="blockStyle" title="Text style"><option value="P">Paragraph</option><option value="H1">Heading 1</option><option value="H2">Heading 2</option><option value="H3">Heading 3</option><option value="BLOCKQUOTE">Quote</option></select>
+      <button id="fm" title="Decrease story font size">A−</button><button id="fp" title="Increase story font size">A＋</button>
+    </div>
+    <div class="tr" id="pal" hidden></div>
+    <div class="tr" id="abar">
+      <select id="aw" title="Story width"></select>
+      <select id="av" title="Story clip style"><option value="n">Standard</option><option value="l">Lead</option><option value="b">Box</option><option value="d">Color Block</option><option value="q">Quote</option></select>
+      <button id="ai" title="Add or replace story image">▧ Image</button><button id="ar" title="Remove image" hidden>Remove Image</button><button id="cropToggle" title="Adjust image crop" hidden>Crop</button><div id="cropControls" class="crop-controls" hidden><label>Zoom <input id="cropZoom" type="range" min="100" max="300" step="5" value="100"></label><label>Horizontal <input id="cropX" type="range" min="0" max="100" value="50"></label><label>Vertical <input id="cropY" type="range" min="0" max="100" value="50"></label></div><button id="au" title="Move story up">↑ Move Up</button><button id="ad" title="Move story down">↓ Move Down</button><button id="ax" title="Delete story">Delete</button>
+    </div>
+    <div class="tr ribbon-zoom"><button id="paperSize" title="Change page size">A3</button><button id="printMenu" title="Print or export">🖨 Export</button><button id="publishRibbon" title="Create a shareable reading link">Publish</button><button id="rZoomOut" title="Zoom out">−</button><button id="rFit" title="Fit full page">Fit</button><button id="rZoomIn" title="Zoom in">＋</button></div>
+  </div>
+  </div>
+  <div id="sbar"><div id="strip"></div><div id="zc"><button id="zp">＋</button><button id="zf">Fit</button><button id="zm">−</button></div></div>
+  <div id="wrap"><div id="previewLabel">LIVE PREVIEW <span id="previewPageName">PAGE 1</span></div><div id="stage"></div></div>
+  <div id="pall"></div>
+</div>
+
+<div id="ov" hidden></div>
+<div id="bs" hidden><b id="bst"></b><div id="bsl"></div></div>
+<div id="panel" hidden>
+  <div class="ph"><div><b>Page layout</b><small>Choose a structure for your newspaper page</small></div><button id="pclose" type="button" aria-label="Close page layout">✕</button></div>
+  <div class="tabs"><button data-t="page" class="on">📄 Layout</button><button data-t="art">📰 Story Style</button><button data-t="set">⚙ Page Settings</button><button data-t="grid" aria-label="Grid and columns">▦ Grid</button></div>
+  <div class="tp" id="tp-page"><div class="seg"><button data-m="new" class="on">New Page</button><button data-m="chg">Change This Page</button></div><button id="savePageTemplate" type="button">Save current layout as reusable template</button><div id="userLayouts"></div><div id="lays"></div></div>
+  <div class="tp" id="tp-art" hidden><div class="chips"><button data-v="n">📝 Standard Story</button><button data-v="l">🔥 Lead Story</button><button data-v="b">🔲 Box Story</button><button data-v="d">🟥 Color Block</button><button data-v="q">❝ Quote</button></div></div>
+  <div class="tp" id="tp-set" hidden><label>Page Name</label><input type="text" id="pgn"><label>Page Accent Color</label><input type="color" id="pgc"><fieldset class="master-fields"><legend>Master page · shared across all pages</legend><label>Masthead label</label><input type="text" id="masterMasthead"><label>Edition label</label><input type="text" id="masterEdition"><label>Footer label</label><input type="text" id="masterFooter"></fieldset><br><button id="pdel" style="background:var(--cd);width:100%">🗑 Delete This Page</button></div>
+  <div class="tp" id="tp-grid" hidden>
+    <div class="grid-panel-heading"><b>Grid &amp; Columns</b><span id="gridSummary"></span></div>
+    <label>Column count</label><div id="gridColumnPicker" class="grid-column-picker" role="group" aria-label="Column count"></div>
+    <div class="grid-settings">
+      <label>Gutter (mm)<input id="gridGutter" type="number" min="0" step="0.1"></label>
+      <label>Top margin (mm)<input id="gridMarginTop" type="number" min="0" step="0.1"></label>
+      <label>Bottom margin (mm)<input id="gridMarginBottom" type="number" min="0" step="0.1"></label>
+      <label>Left margin (mm)<input id="gridMarginLeft" type="number" min="0" step="0.1"></label>
+      <label>Right margin (mm)<input id="gridMarginRight" type="number" min="0" step="0.1"></label>
+    </div>
+    <div class="grid-toggles">
+      <label><input id="gridShowGrid" type="checkbox"> Show Grid</label>
+      <label><input id="gridShowMargins" type="checkbox"> Show Margins</label>
+      <label><input id="gridShowGutters" type="checkbox"> Show Gutter Guides</label>
+      <label><input id="gridSnap" type="checkbox"> Snap to Grid</label>
+    </div>
+    <fieldset id="storyGridSettings">
+      <legend>Selected story span</legend>
+      <label>Start column<select id="storyStartColumn"></select></label>
+      <label>Column span<select id="storyColumnSpan"></select></label>
+      <label class="grid-check"><input id="storySnap" type="checkbox"> Snap this story to columns</label>
+      <div id="freeStoryPosition" hidden>
+        <label>Free left offset (mm)<input id="storyFreeX" type="number" min="0" step="0.1"></label>
+        <label>Free width (mm)<input id="storyFreeWidth" type="number" min="0.5" step="0.1"></label>
+      </div>
+    </fieldset>
+  </div>
+</div>
+<div id="dlg" hidden><div class="dbox"><b id="dt"></b><input type="text" id="di"><div class="dbtn"><button id="dc">Cancel</button><button id="dok">OK</button></div></div></div>
+<div id="articleModal" class="article-modal" hidden>
+ <div class="article-backdrop" data-close-article></div>
+ <article class="article-reader" role="dialog" aria-modal="true" aria-labelledby="readerTitle">
+  <div class="reader-top"><span class="reader-kicker">FULL STORY</span><button type="button" id="readerClose" aria-label="Close article">✕</button></div>
+  <div id="readerImageWrap" class="reader-image-wrap" hidden><img id="readerImage" alt=""></div>
+  <div class="reader-content">
+   <div id="readerSection" class="reader-section">NEWS</div>
+   <h1 id="readerTitle"></h1>
+   <h2 id="readerSubtitle"></h2>
+   <div class="reader-meta"><span id="readerBy"></span><span id="readerPaper"></span></div>
+   <div id="readerBody" class="reader-body"></div>
+  </div>
+ </article>
+</div>
+<input type="file" id="impf" accept=".json" hidden><input type="file" id="imgf" accept="image/*" hidden><input type="file" id="profilef" accept="image/*" hidden>
+<div id="toast" hidden></div>
+
+<div id="v-pub" class="view" hidden>
+  <div id="pubbar"><div><b id="pubname">Newspaper</b><small>Print replica · Read only</small></div><div class="pub-nav"><button id="pubPrev" aria-label="Previous page">←</button><span id="pubPageCounter">1 / 1</span><button id="pubNext" aria-label="Next page">→</button><button id="pubPrint">Print</button></div><button id="pubback">← Back</button></div>
+  <div id="pubpages"></div>
+</div>
+
+<script src="newspaper-grid.js"></script>
+<script src="mandalam-studio.js"></script>
+
+
+</body>
+</html>
