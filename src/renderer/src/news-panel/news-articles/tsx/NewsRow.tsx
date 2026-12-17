@@ -1,9 +1,11 @@
 import { memo, type DragEvent } from 'react'
 import { Icon } from '@/components/ui/Icon'
 import { NEWS_DRAG_TYPE } from '@/editor/actions'
+import { moveNews } from '@/editor/news'
 import type { NewsItem } from '@/editor/model/types'
 import { useDocument } from '@/store/documentStore'
 import { useUi } from '@/store/uiStore'
+import { useReporters } from '@/store/reportersStore'
 
 export interface NewsRowProps {
   item: NewsItem
@@ -12,6 +14,8 @@ export interface NewsRowProps {
 
 export const NewsRow = memo(function NewsRow({ item, index }: NewsRowProps) {
   const cover = useDocument((s) => (item.images[0] ? s.assets[item.images[0]]?.url : undefined))
+  const total = useDocument((s) => s.doc.news.length)
+  const orderMode = useReporters((s) => s.orderMode)
 
   const onDragStart = (e: DragEvent<HTMLButtonElement>): void => {
     e.dataTransfer.setData(NEWS_DRAG_TYPE, item.id)
@@ -19,7 +23,7 @@ export const NewsRow = memo(function NewsRow({ item, index }: NewsRowProps) {
   }
 
   return (
-    <li>
+    <li className="news-row-wrap">
       <button
         className="news-row"
         draggable
@@ -42,6 +46,32 @@ export const NewsRow = memo(function NewsRow({ item, index }: NewsRowProps) {
           </span>
         )}
       </button>
+      {orderMode === 'manual' && total > 1 && (
+        <div className="news-priority-btns">
+          <button
+            type="button"
+            disabled={index === 0}
+            title="Move higher in priority"
+            onClick={(e) => {
+              e.stopPropagation()
+              moveNews(item.id, -1)
+            }}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            disabled={index === total - 1}
+            title="Move lower in priority"
+            onClick={(e) => {
+              e.stopPropagation()
+              moveNews(item.id, 1)
+            }}
+          >
+            ↓
+          </button>
+        </div>
+      )}
     </li>
   )
 })

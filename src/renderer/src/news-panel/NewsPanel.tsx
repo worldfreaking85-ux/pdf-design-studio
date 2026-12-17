@@ -1,8 +1,9 @@
 import './NewsPanel.css'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from '@/components/ui/Icon'
 import { useDocument } from '@/store/documentStore'
-import { useUi } from '@/store/uiStore'
+import { toast, useUi } from '@/store/uiStore'
+import { useReporters } from '@/store/reportersStore'
 import { PaperFormatMenu } from './paper-format'
 import { NewsArticleList } from './news-articles'
 import { DesignedNews, useDesignedStories } from './designed-news'
@@ -13,6 +14,23 @@ export function NewsPanel() {
   const news = useDocument((s) => s.doc.news)
   const storyCount = useDesignedStories().length
   const [showDesigned, setShowDesigned] = useState(false)
+  const { alerts, orderMode, setOrderMode, refreshOverview } = useReporters()
+  const seenAlertIds = useRef<Set<number>>(new Set())
+
+  useEffect(() => {
+    void refreshOverview()
+    const timer = window.setInterval(() => void refreshOverview(), 5000)
+    return () => window.clearInterval(timer)
+  }, [refreshOverview])
+
+  useEffect(() => {
+    for (const alert of alerts) {
+      if (!alert.seen && !seenAlertIds.current.has(alert.id)) {
+        seenAlertIds.current.add(alert.id)
+        toast(`⚠️ Security Alert: ${alert.message}`)
+      }
+    }
+  }, [alerts])
 
   const handleAddNews = (): void => {
     setShowDesigned(false)
@@ -26,7 +44,7 @@ export function NewsPanel() {
         <HeaderCard />
       </div>
 
-      {/* 2. News Articles: Title, Designed Toggle, Paper Format Switcher, Add News (+) */}
+      {/* 2. News Articles: Title, Reporters, Designed Toggle, Paper Format Switcher, Add News (+) */}
       <div className="side-head">
         <div className="side-title">
           <span className="side-title-text">{showDesigned ? 'Designed' : 'News'}</span>
@@ -57,6 +75,30 @@ export function NewsPanel() {
           </button>
         </div>
       </div>
+
+      {!showDesigned && news.length > 1 && (
+        <div className="news-order-bar">
+          <span>Order:</span>
+          <div className="news-order-pills">
+            <button
+              type="button"
+              className={orderMode === 'manual' ? 'on' : ''}
+              onClick={() => setOrderMode('manual')}
+              title="Set 1st, 2nd, 3rd news priority manually"
+            >
+              1, 2, 3 Manual
+            </button>
+            <button
+              type="button"
+              className={orderMode === 'ai' ? 'on' : ''}
+              onClick={() => setOrderMode('ai')}
+              title="Let AI decide news priority order"
+            >
+              ✨ AI Order
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Body: Scrollable area showing either Designed News or News Articles List */}
       <div className="news-scroll">

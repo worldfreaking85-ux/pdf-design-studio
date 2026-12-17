@@ -89,4 +89,8 @@
   .block {
     outline: none !important;
   }
+  .txt,
+  .txt.is-ruled {
+    background-image: none !important;
+  }
 }

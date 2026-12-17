@@ -5,7 +5,6 @@ pydantic-settings>=2.6
 email-validator>=2.0
 orjson>=3.10
 sqlalchemy[asyncio]>=2.0.36
-aiosqlite>=0.20
 asyncpg>=0.30
 cryptography>=43
 python-multipart>=0.0.12

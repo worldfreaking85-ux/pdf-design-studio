@@ -23,6 +23,7 @@ import { useDesign } from '@/store/designStore'
 import { useDocument } from '@/store/documentStore'
 import { useSelection } from '@/store/selectionStore'
 import { useView } from '@/store/viewStore'
+import { useReporters } from '@/store/reportersStore'
 import {
   BASE_WIDTH,
   BREAKING_IMPORTANCE,
@@ -49,7 +50,7 @@ import {
   PASTEL_BORDER_COLORS
 } from './paperStyle'
 import { charsAbove, ensureFonts, measureLineWidth, measureText, textOverflow } from './textMeasure'
-import { createMastheadBlocks, createFolioBlocks, MASTHEAD_HEIGHT, FOLIO_HEIGHT, useHeaderStore } from '@/header'
+import { createMastheadBlocks, createFolioBlocks, MASTHEAD_HEIGHT, FOLIO_HEIGHT, HEADER_LOGO_ASSET_ID, useHeaderStore } from '@/header'
 
 const STORY_GAP = 22
 const INNER_GAP = 8
@@ -100,7 +101,7 @@ const PHOTO_RATIO_MAX = 1.2
 /** An empty strip at a column's foot shorter than this is normal breathing space. */
 const FOOT_SLACK = 12
 /** To close an empty foot, each gap between the stories above opens by at most this much. */
-const MAX_GAP_OPEN = 24
+const MAX_GAP_OPEN = 12
 /** An empty foot taller than this share of the page is reported to the editor. */
 const EMPTY_FOOT = 0.06
 const MM_PER_PX = 25.4 / 96
@@ -829,7 +830,8 @@ function roleStyles(setup: PageSetup, memory: AiMemory): RoleStyles {
       fontFamily: profile.leadHeadline.fontFamily,
       bold: profile.leadHeadline.bold,
       fontSize: profile.leadHeadline.fontSize,
-      lineHeight: profile.leadHeadline.lineHeight,
+      lineHeight: Math.max(profile.leadHeadline.lineHeight, 1.2),
+      padding: Math.max(baseStyle(setup, 'headline').padding, 4),
       color: profile.leadHeadline.color,
       align: 'center'
     },
@@ -838,7 +840,8 @@ function roleStyles(setup: PageSetup, memory: AiMemory): RoleStyles {
       fontFamily: profile.standardHeadline.fontFamily,
       bold: profile.standardHeadline.bold,
       fontSize: profile.standardHeadline.fontSize,
-      lineHeight: profile.standardHeadline.lineHeight,
+      lineHeight: Math.max(profile.standardHeadline.lineHeight, 1.2),
+      padding: Math.max(baseStyle(setup, 'headline').padding, 4),
       color: profile.standardHeadline.color,
       align: 'center'
     },
@@ -978,6 +981,7 @@ function stacker(story: Story, lead: boolean, span: number, ctx: BuildContext, f
     text(role: TextRole, content: string, style: TextStyle, storyRole: StoryRole, bw = w): void {
       const block: TextBlock = { ...makeText(role, ctx.setup, at, content), style }
       place(block, measureText(content, style, bw), storyRole, bw)
+      if (role === 'headline') y += 4
     },
     /** Extra space (or less, when negative) before the next block. */
     gap(h: number): void {
@@ -1369,10 +1373,12 @@ function stacker(story: Story, lead: boolean, span: number, ctx: BuildContext, f
 
       const [leftText, restAfterLeft] = splitToFit(text, leftStyle, leftW, imgH)
       const [rightText, later] = splitToFit(restAfterLeft, rightStyle, rightW, imgH)
-      let maxH = imgH
+      const lh = leftText ? measureText(leftText, leftStyle, leftW) : 0
+      const rh = rightText ? measureText(rightText, rightStyle, rightW) : 0
+      const sideMaxH = Math.max(lh, rh)
+      const finalImgH = sideMaxH >= lineH * 3 && sideMaxH < imgH ? Math.round(sideMaxH) : imgH
+      let maxH = Math.max(finalImgH, sideMaxH)
       if (leftText) {
-        const lh = measureText(leftText, leftStyle, leftW)
-        maxH = Math.max(maxH, lh)
         blocks.push({
           ...makeText('body', ctx.setup, at, leftText),
           style: leftStyle,
@@ -1390,12 +1396,10 @@ function stacker(story: Story, lead: boolean, span: number, ctx: BuildContext, f
         x: centerX,
         y,
         w: imgW,
-        h: imgH,
+        h: finalImgH,
         story: { newsId: story.item.id, role: 'image', lead, category: story.category }
       })
       if (rightText) {
-        const rh = measureText(rightText, rightStyle, rightW)
-        maxH = Math.max(maxH, rh)
         blocks.push({
           ...makeText('body', ctx.setup, at, rightText),
           style: rightStyle,
@@ -1765,10 +1769,11 @@ export async function designNews(
     }))
   const repeats = [...batch.repeatOf].map(([copy, kept]) => ({ n: byId.get(copy)!.n, of: byId.get(kept)!.n }))
 
-  const stories = orderStories(
-    unique.map((item) => makeStory(item, categoryOf[item.id] ?? 'general', plan?.stories[item.id])),
-    plan
-  )
+  const rawStories = unique.map((item) => makeStory(item, categoryOf[item.id] ?? 'general', plan?.stories[item.id]))
+  const stories =
+    useReporters.getState().orderMode === 'manual'
+      ? rawStories
+      : orderStories(rawStories, plan)
   // Seeded by the news and the design run, so different news (or designing again) gets a different page.
   const run = steps.run ?? designRuns++
   const pick = (key: string): number => hash(`${stories[0]!.item.id}|${stories[0]!.headline}|${run}|${key}`)
@@ -1786,9 +1791,17 @@ export async function designNews(
     scale: setup.width / BASE_WIDTH,
     subtitle: baseStyle(setup, 'subtitle')
   }
-  const fontStyles = [...Object.values(styles), jumpStyle(ctx, 'left'), { ...ctx.subtitle, bold: true }, highlightsStyle(styles.body)]
+  const fontStyles = [
+    ...Object.values(styles),
+    { ...styles.leadHeadline, fontFamily: DAILY_BROADSHEET_PROFILE.leadHeadline.fontFamily, bold: DAILY_BROADSHEET_PROFILE.leadHeadline.bold },
+    { ...styles.headline, fontFamily: DAILY_BROADSHEET_PROFILE.standardHeadline.fontFamily, bold: DAILY_BROADSHEET_PROFILE.standardHeadline.bold },
+    jumpStyle(ctx, 'left'),
+    { ...ctx.subtitle, bold: true },
+    highlightsStyle(styles.body)
+  ]
+  const fontSample = `${news.map((n) => `${n.headline ?? ''} ${n.text.slice(0, 200)}`).join(' ')} అఆఇఈఉఊఎఏఐఒఓఔకఖగఘచఛజఝటఠడఢణతథదధనపఫబభమయరలవశషసహాిీుూృెేైొోౌ్ంః`
   await Promise.all([
-    ensureFonts(fontStyles, news.map((n) => n.text.slice(0, 200)).join(' ')),
+    ensureFonts(fontStyles, fontSample),
     measureColorfulness(unique.flatMap((n) => n.images)),
     analyzePhotos(unique.flatMap((n) => n.images))
   ])
@@ -1810,8 +1823,8 @@ export async function designNews(
   const headerConfig = useHeaderStore.getState().config
   const mastheadH = headerConfig.enabled ? Math.round(MASTHEAD_HEIGHT * ctx.scale) : 0
   const folioH = headerConfig.enabled ? Math.round(FOLIO_HEIGHT * ctx.scale) : 0
-  const frontTop = margins.top + mastheadH
-  const insideTop = margins.top + folioH
+  const frontTop = margins.top + mastheadH + (mastheadH ? 10 : 0)
+  const insideTop = margins.top + folioH + (folioH ? 8 : 0)
 
   const isBatchDesign = !steps.clip && !steps.inside
   const firstEmpty = doc0.pages.findIndex((p) => p.blocks.length === 0)
@@ -2467,12 +2480,12 @@ export async function designNews(
         rest = later
         open = ''
         if (later) {
-          const jump = jumpStyle(ctx, 'center')
+          const jump = jumpStyle(ctx, 'right')
           const jh = measureText(jumpTo(0), jump, w)
           const b: TextBlock = { ...makeText('section', setup, at, jumpTo(0)), style: jump }
-          add(b, x, y + h + INNER_GAP, w, jh, 'jump')
+          add(b, x, y + h + 2, w, jh, 'jump')
           jumpId = b.id
-          return y + h + INNER_GAP + jh
+          return y + h + 2 + jh
         }
         return y + h
       }
@@ -2563,7 +2576,7 @@ export async function designNews(
         }
 
         // Continue remaining text across ALL span columns underneath the photo!
-        const topEnd = Math.max(photoTotalH, lh, rh)
+        const topEnd = Math.max(photoTotalH, lh > 0 ? (yLeft - y0) + lh : 0, rh)
         const yUnder = y0 + topEnd + INNER_GAP
         height = fullText(yUnder, false)
       } else {
@@ -3270,15 +3283,18 @@ export async function designNews(
     const used = end - top
     const room = bottom - top
     if (used <= 0 || room - used < contentH * EMPTY_FOOT) return
-    const stretch = Math.min(1.15, room / used)
-    if (stretch <= 1.01) return
-    sheet.blocks = sheet.blocks.map((block) => {
-      if (!block.story || block.story.role === 'panel') return block
-      const y = Math.round(top + (block.y - top) * stretch)
-      const h = Math.max(1, Math.round(block.h * stretch))
-      if (block.type !== 'text') return { ...block, y, h }
-      return { ...block, y, h, autoHeight: false }
-    })
+    // Only give extra breathing room via story-to-story gaps (never stretch TextBlock heights into dead voids)
+    const boxes = storyBoxes(sheet)
+    if (boxes.length < 2) return
+    const stretch = Math.min(1.04, room / used)
+    if (stretch <= 1.005) return
+    const maxShift = 16
+    for (const box of boxes) {
+      const shiftY = Math.min(maxShift, Math.round((box.y0 - top) * (stretch - 1)))
+      if (shiftY <= 0) continue
+      if (box.y1 + shiftY > bottom) continue
+      for (const b of box.blocks) b.y += shiftY
+    }
   }
   const lastSheet = sheets.at(-1)
   if (lastSheet) fillPage(lastSheet)
@@ -3601,12 +3617,77 @@ export async function designNews(
       }
     : null
   if (front) decorate(front)
+  const resolveSameStoryOverlaps = (sheet: Sheet): void => {
+    const titleRoles = new Set<StoryRole>(['headline', 'eyebrow', 'kicker', 'deck', 'tag'])
+    const byStory = new Map<string, Block[]>()
+    for (const b of sheet.blocks) {
+      const id = b.story?.newsId
+      if (!id || id === '__masthead__' || id.startsWith('__folio_') || b.story?.role === 'panel') continue
+      const list = byStory.get(id) ?? []
+      list.push(b)
+      byStory.set(id, list)
+    }
+    for (const blocks of byStory.values()) {
+      const imgs = blocks.filter((b): b is ImageBlock => b.type === 'image')
+      const titles = blocks.filter((b): b is TextBlock => b.type === 'text' && !!b.story && titleRoles.has(b.story.role))
+      for (const title of titles) {
+        const measuredH = Math.ceil(measureText(title.text, title.style, title.w))
+        if (measuredH > title.h) title.h = measuredH
+        for (const img of imgs) {
+          const xOverlap = title.x < img.x + img.w - 1 && img.x < title.x + title.w - 1
+          if (!xOverlap) continue
+          const gap = INNER_GAP + 14
+          if (title.y <= img.y && title.y + title.h + gap > img.y) {
+            const push = Math.ceil(title.y + title.h + gap - img.y)
+            if (push <= 0) continue
+            const origImgY = img.y
+            const storyBottom = Math.max(...blocks.map((b) => b.y + b.h))
+            if (storyBottom + push <= bottom) {
+              for (const b of blocks) {
+                if (b !== title && b.y >= origImgY - 1) b.y += push
+              }
+            } else {
+              img.y += push
+              img.h = Math.max(40, img.h - push)
+            }
+          } else if (img.y < title.y && img.y + img.h + 4 > title.y) {
+            const push = Math.ceil(img.y + img.h + INNER_GAP - title.y)
+            if (push <= 0) continue
+            const origTitleY = title.y
+            const storyBottom = Math.max(...blocks.map((b) => b.y + b.h))
+            if (storyBottom + push <= bottom) {
+              for (const b of blocks) {
+                if (b !== img && b.y >= origTitleY - 1) b.y += push
+              }
+            } else {
+              img.h = Math.max(40, title.y - img.y - INNER_GAP)
+            }
+          }
+        }
+      }
+    }
+  }
+  for (const sheet of filled) resolveSameStoryOverlaps(sheet)
+  if (front) resolveSameStoryOverlaps(front)
+
   // Keep decorate()'s newspaper colour (black headlines, house-colour labels, straps, tags).
   // A later optional pass may tint clip borders; it must not recolour titles.
   for (const sheet of filled) addPanels(sheet)
   if (front) addPanels(front)
 
   if (headerConfig.enabled) {
+    if (headerConfig.logoDataUrl) {
+      useDocument.setState((s) => ({
+        assets: {
+          ...s.assets,
+          [HEADER_LOGO_ASSET_ID]: {
+            url: headerConfig.logoDataUrl!,
+            w: headerConfig.logoWidth || 240,
+            h: headerConfig.logoHeight || 80
+          }
+        }
+      }))
+    }
     const frontSheet = front ?? filled.find((s) => s.pageN === 1)
     if (frontSheet) {
       const mastheadBlocks = createMastheadBlocks(setup, headerConfig, ctx.layerId, filled.length || 1)

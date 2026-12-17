@@ -26,4 +26,12 @@ export interface NewspaperHeaderConfig {
   leftEarText: string
   /** Right ear panel text / highlight */
   rightEarText: string
+  /** Optional newspaper logo image (data URL) */
+  logoDataUrl?: string | null
+  /** Logo natural width */
+  logoWidth?: number
+  /** Logo natural height */
+  logoHeight?: number
+  /** Logo placement in the masthead */
+  logoPosition?: 'left' | 'center'
 }

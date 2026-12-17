@@ -2,6 +2,83 @@
   border-right: 1px solid var(--line);
 }
 
+.news-order-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.news-order-pills {
+  display: flex;
+  gap: 4px;
+}
+
+.news-order-pills button {
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.news-order-pills button.on {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+.news-row-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.news-row-wrap .news-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.news-priority-btns {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  flex: none;
+}
+
+.news-priority-btns button {
+  width: 20px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.news-priority-btns button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.designed-btn.has-alert .designed-badge {
+  background: #dc2626;
+  color: #ffffff;
+}
+
 /* ---------- Dedicated Newspaper Header Section ---------- */
 .news-header-section {
   flex: none;

@@ -5,6 +5,7 @@ import { addNews, deleteNews, updateNews } from '@/editor/news'
 import { useChat } from '@/store/chatStore'
 import { useDocument } from '@/store/documentStore'
 import { toast, useUi } from '@/store/uiStore'
+import { useReporters } from '@/store/reportersStore'
 import { NewsInput } from '../news'
 import { ImagesUploadZone, processUploadedImages } from '../images'
 import { SubmitActions } from '../submit'
@@ -28,6 +29,29 @@ function NewsUploadDialog({ editingId }: { editingId: string | null }) {
   const [invalid, setInvalid] = useState(false)
   const [loading, setLoading] = useState(false)
   const [addedCount, setAddedCount] = useState(0)
+  const [linkCopied, setLinkCopied] = useState(false)
+
+  const copyTextSafe = async (value: string): Promise<boolean> => {
+    try {
+      await navigator.clipboard.writeText(value)
+      return true
+    } catch {
+      try {
+        const ta = document.createElement('textarea')
+        ta.value = value
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.focus()
+        ta.select()
+        const ok = document.execCommand('copy')
+        ta.remove()
+        return ok
+      } catch {
+        return false
+      }
+    }
+  }
 
   const handleAddImages = async (files: FileList | File[] | null) => {
     setLoading(true)
@@ -108,6 +132,56 @@ function NewsUploadDialog({ editingId }: { editingId: string | null }) {
       {addedCount > 0 && (
         <div className="news-upload-success-badge">
           ✓ News {nextN - 1} added successfully. You can add another story.
+        </div>
+      )}
+
+      {!existing && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            padding: '8px 10px',
+            marginBottom: 10,
+            borderRadius: 8,
+            background: '#eff6ff',
+            border: '1px solid #bfdbfe',
+            fontSize: 12
+          }}
+        >
+          <span style={{ color: '#1e3a8a', fontWeight: 600 }}>
+            🔗 Need reporters to send news?
+          </span>
+          <button
+            type="button"
+            className="btn border"
+            style={{
+              padding: '5px 11px',
+              fontSize: 11.5,
+              fontWeight: 700,
+              background: linkCopied ? '#dcfce7' : '#ffffff',
+              color: linkCopied ? '#166534' : '#1e3a8a',
+              borderColor: linkCopied ? '#86efac' : '#93c5fd'
+            }}
+            onClick={async () => {
+              const url = await useReporters.getState().ensureLink()
+              if (!url) {
+                toast('Server is starting or offline — please try again in a moment')
+                return
+              }
+              const ok = await copyTextSafe(url)
+              if (ok) {
+                setLinkCopied(true)
+                toast('Copied! Reporter link copied to clipboard')
+                setTimeout(() => setLinkCopied(false), 2200)
+              } else {
+                toast(url)
+              }
+            }}
+          >
+            {linkCopied ? '✓ Copied!' : 'Copy Reporter Link'}
+          </button>
         </div>
       )}
 

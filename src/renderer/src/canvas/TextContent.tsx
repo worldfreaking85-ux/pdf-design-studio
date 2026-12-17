@@ -22,6 +22,7 @@ export const TextContent = memo(function TextContent({ block, pageId, editing }:
   const containerRef = useRef<HTMLDivElement>(null)
   const [isOverflowing, setIsOverflowing] = useState(false)
   const doneRef = useRef(true)
+  const preview = useView((s) => s.preview)
   const s = block.style
   const fixed = !block.autoHeight
   const css = textCss(s, fixed)
@@ -77,8 +78,9 @@ export const TextContent = memo(function TextContent({ block, pageId, editing }:
   }
 
   const isParagraph = block.role === 'body'
+  const showRuledLines = isParagraph && !preview
   const rowHeightEm = s.lineHeight ?? 1.6
-  const ruledStyle: CSSProperties = isParagraph
+  const ruledStyle: CSSProperties = showRuledLines
     ? {
         backgroundImage: `repeating-linear-gradient(to bottom, transparent 0px, transparent calc(${rowHeightEm}em - 1px), rgba(100, 116, 139, 0.25) calc(${rowHeightEm}em - 1px), rgba(100, 116, 139, 0.25) ${rowHeightEm}em)`,
         backgroundSize: `100% ${rowHeightEm}em`,
@@ -136,7 +138,7 @@ export const TextContent = memo(function TextContent({ block, pageId, editing }:
 
   return (
     <div ref={containerRef} className={`txt-wrap${fixed ? ' fixed' : ''}`} style={wrapStyle}>
-      <div key="view" className={`txt${s.dropCap ? ' drop-cap' : ''}`} style={{ ...css, ...ruledStyle }}>
+      <div key="view" className={`txt${s.dropCap ? ' drop-cap' : ''}${showRuledLines ? ' is-ruled' : ''}`} style={{ ...css, ...ruledStyle }}>
         {block.text.split('\n').map((line, i) => (
           <p key={i} style={paragraphCss(s, i === 0, line)}>
             {s.highlight && line ? (

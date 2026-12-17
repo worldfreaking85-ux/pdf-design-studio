@@ -6,6 +6,10 @@ import { registerVoiceIpc } from './modules/04-voice'
 import { startAiServer, stopAiServer } from './modules/05-server'
 import { createWindow } from './modules/window'
 
+// Prevent Windows GPU process crashes (exit_code=34) that cause a blank white window.
+app.disableHardwareAcceleration()
+app.commandLine.appendSwitch('disable-gpu')
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {

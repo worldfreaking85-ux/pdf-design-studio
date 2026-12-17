@@ -1,5 +1,6 @@
 import './TabsBar.css'
 import { useTabs } from '@/store/tabStore'
+import { toast } from '@/store/uiStore'
 
 export function TabsBar() {
   const tabs = useTabs((s) => s.tabs)
@@ -34,6 +35,7 @@ export function TabsBar() {
                 onClick={(e) => {
                   e.stopPropagation()
                   closeTab(tab.id)
+                  toast(`"${tab.title}" moved to Drafts`)
                 }}
               >
                 <svg viewBox="0 0 16 16" fill="currentColor">

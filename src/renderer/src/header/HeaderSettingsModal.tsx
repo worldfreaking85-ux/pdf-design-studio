@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, type ChangeEvent } from 'react'
 import './headerSettingsModal.css'
 import { useHeaderStore } from './headerStore'
 import { formatTeluguDate } from './teluguDate'
 import { useDocument } from '@/store/documentStore'
-import { createMastheadBlocks, createFolioBlocks } from './createHeaderBlocks'
+import { createMastheadBlocks, createFolioBlocks, HEADER_LOGO_ASSET_ID } from './createHeaderBlocks'
 
 const PRESET_COLORS = [
   { label: 'Eenadu Red', value: '#d32f2f' },
@@ -16,6 +16,7 @@ const PRESET_COLORS = [
 export function HeaderSettingsModal() {
   const { config, isModalOpen, closeModal, updateConfig } = useHeaderStore()
   const [form, setForm] = useState(config)
+  const logoInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (isModalOpen) {
@@ -25,8 +26,55 @@ export function HeaderSettingsModal() {
 
   if (!isModalOpen) return null
 
+  const handleLogoUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !file.type.startsWith('image/')) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const maxW = 600
+        const scale = Math.min(1, maxW / Math.max(1, img.width))
+        const w = Math.max(1, Math.round(img.width * scale))
+        const h = Math.max(1, Math.round(img.height * scale))
+        const canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext('2d')
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, w, h)
+          const dataUrl = canvas.toDataURL('image/png')
+          setForm((prev) => ({
+            ...prev,
+            logoDataUrl: dataUrl,
+            logoWidth: w,
+            logoHeight: h,
+            logoPosition: prev.logoPosition || 'left'
+          }))
+        }
+      }
+      img.src = reader.result as string
+    }
+    reader.readAsDataURL(file)
+  }
+
   const handleSave = () => {
     updateConfig(form)
+
+    // Register or remove header logo asset in document store
+    if (form.logoDataUrl) {
+      useDocument.setState((s) => ({
+        assets: {
+          ...s.assets,
+          [HEADER_LOGO_ASSET_ID]: {
+            url: form.logoDataUrl!,
+            w: form.logoWidth || 240,
+            h: form.logoHeight || 80
+          }
+        }
+      }))
+    }
 
     // Immediately update on-canvas header blocks on existing pages
     const doc = useDocument.getState().doc
@@ -70,6 +118,59 @@ export function HeaderSettingsModal() {
         </div>
 
         <div className="header-modal-body">
+          {/* 0. Newspaper Head Logo Upload */}
+          <div className="header-field">
+            <label>
+              <span>Newspaper Head Logo</span>
+              <span style={{ fontSize: '11px', color: '#64748b' }}>PNG / JPG / SVG</span>
+            </label>
+            <input
+              ref={logoInputRef}
+              type="file"
+              accept="image/*"
+              style={{ display: 'none' }}
+              onChange={handleLogoUpload}
+            />
+            <div className="header-logo-row">
+              {form.logoDataUrl ? (
+                <div className="header-logo-preview">
+                  <img src={form.logoDataUrl} alt="Newspaper Logo" />
+                </div>
+              ) : (
+                <div className="header-logo-empty">No logo</div>
+              )}
+              <div className="header-logo-actions">
+                <button
+                  type="button"
+                  className="header-btn-upload"
+                  onClick={() => logoInputRef.current?.click()}
+                >
+                  {form.logoDataUrl ? 'Change Logo' : '+ Upload Logo'}
+                </button>
+                {form.logoDataUrl && (
+                  <button
+                    type="button"
+                    className="header-btn-remove-logo"
+                    onClick={() => setForm({ ...form, logoDataUrl: null, logoWidth: 0, logoHeight: 0 })}
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+              {form.logoDataUrl && (
+                <select
+                  className="header-logo-pos"
+                  value={form.logoPosition || 'left'}
+                  onChange={(e) => setForm({ ...form, logoPosition: e.target.value as 'left' | 'center' })}
+                  title="Logo position in masthead"
+                >
+                  <option value="left">Left of Title</option>
+                  <option value="center">Center (Replace Title)</option>
+                </select>
+              )}
+            </div>
+          </div>
+
           {/* 1. Newspaper Brand Name */}
           <div className="header-field">
             <label htmlFor="hdr-name">

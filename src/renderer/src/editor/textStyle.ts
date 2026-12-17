@@ -30,21 +30,12 @@ export function textCss(s: TextStyle, fixedHeight: boolean): CSSProperties {
   }
 }
 
-/** Check if a line is a list, timetable, question, date, or very short phrase that must be left-aligned. */
+/** Check if a line is a list or timetable item that must be left-aligned. */
 export function isListOrShortLine(line: string): boolean {
   const trimmed = line.trim()
   if (!trimmed) return false
   // Timetables, dates, numbered or bullet list items (e.g. మార్చి 1:, ఫిబ్రవరి 25:, 1., ●)
   if (/^(\d+[\.:]|[■●▶►▪•\-\*]|మార్చి|ఫిబ్రవరి|జనవరి|ఏప్రిల్|మే|జూన్|జూలై|ఆగస్టు|సెప్టెంబర్|అక్టోబర్|నవంబర్|డిసెంబర్|\d+\s*(?:వ|va|th|st|nd|rd)?\s*(?:తేదీ|తేదిన)?)/i.test(trimmed)) {
-    return true
-  }
-  // Questions, colons, sub-headers (e.g. ప్రాక్టికల్పరీక్షలు ఎప్పుడుంటే?)
-  if (/[?:;]$/.test(trimmed) || (trimmed.includes(':') && trimmed.length < 60)) {
-    return true
-  }
-  // Standalone short phrases / punchlines (< 4 words)
-  const words = trimmed.split(/\s+/)
-  if (words.length <= 3 && trimmed.length < 40) {
     return true
   }
   return false

@@ -13,12 +13,12 @@ const ZWSP = '\u200B'
 const TELUGU_RANGE = /[\u0C00-\u0C7F]/
 
 /**
- * In Telugu newspaper typography (Eenadu, Sakshi, etc.), Telugu words in justified columns
- * break smoothly between complete syllables at line ends using invisible zero-width spaces (\u200B).
- * This prevents unsightly 50px+ gaps between words while avoiding broken fragments or hyphens.
+ * In Telugu newspaper typography (Eenadu, Sakshi, etc.), only very long compound Telugu words
+ * inside justified body columns may break between complete syllables using invisible zero-width
+ * spaces (\u200B). Headlines, subheads, kickers, and left-aligned text never break mid-word.
  */
-export function shownText(text: string, _style?: TextStyle): Shown {
-  if (!text || !TELUGU_RANGE.test(text)) return plain(text)
+export function shownText(text: string, style?: TextStyle): Shown {
+  if (!text || !style || style.align !== 'justify' || !TELUGU_RANGE.test(text)) return plain(text)
 
   const at = new Int32Array(text.length + 1)
   let out = ''
@@ -27,10 +27,10 @@ export function shownText(text: string, _style?: TextStyle): Shown {
 
   const flushWord = (end: number): void => {
     const word = text.slice(wordStart, end)
-    // Break Telugu words with 3+ syllables (>= 6 characters) so columns justify smoothly without wide word spaces
-    if (word.length >= 6 && TELUGU_RANGE.test(word)) {
+    // Break medium/long Telugu words (>= 7 chars, >= 4 syllables) at syllable boundaries so narrow justified columns don't open huge gaps
+    if (word.length >= 7 && TELUGU_RANGE.test(word)) {
       const syllables = word.match(TELUGU_SYLLABLE)
-      if (syllables && syllables.length >= 3) {
+      if (syllables && syllables.length >= 4) {
         let wordPos = 0
         syllables.forEach((syl, idx) => {
           for (let c = 0; c < syl.length; c++) {
@@ -38,8 +38,7 @@ export function shownText(text: string, _style?: TextStyle): Shown {
           }
           out += syl
           wordPos += syl.length
-          // Insert ZWSP between syllables: allow smooth line breaks at syllables
-          if (idx < syllables.length - 1) {
+          if (idx >= 1 && idx <= syllables.length - 3) {
             out += ZWSP
           }
         })

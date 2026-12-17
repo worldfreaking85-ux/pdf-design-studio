@@ -40,6 +40,39 @@ interface TabsState {
   setActiveTabLanguage: (lang: LanguageCode) => void
 }
 
+const DRAFTS_STORAGE_KEY = 'newsdesk-draft-tabs'
+
+function loadPersistedDrafts(): DraftTabItem[] {
+  try {
+    const raw = localStorage.getItem(DRAFTS_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function savePersistedDrafts(drafts: DraftTabItem[]): void {
+  const slim = drafts.slice(0, 12).map((d) => ({
+    ...d,
+    snapshot: {
+      ...d.snapshot,
+      past: [],
+      future: [],
+      savedDoc: d.snapshot.doc
+    }
+  }))
+  for (let count = slim.length; count >= 0; count--) {
+    try {
+      localStorage.setItem(DRAFTS_STORAGE_KEY, JSON.stringify(slim.slice(0, count)))
+      return
+    } catch {
+      // Storage quota tight — drop oldest draft and retry
+    }
+  }
+}
+
 const initialTabId = uid('tab')
 const initialDoc = createDoc()
 
@@ -61,7 +94,7 @@ export const useTabs = create<TabsState>()((set, get) => ({
     }
   ],
   activeTabId: initialTabId,
-  draftTabs: [],
+  draftTabs: loadPersistedDrafts(),
 
   setActiveTabLanguage: (lang) => {
     set((s) => ({
@@ -230,6 +263,7 @@ export const useTabs = create<TabsState>()((set, get) => ({
         }
       }
       set({ tabs: [freshTab], activeTabId: freshTab.id, draftTabs: updatedDrafts })
+      savePersistedDrafts(updatedDrafts)
       useLanguage.getState().setLanguage('telugu')
       useDocument.getState().load(freshTab.snapshot)
       useDocument.setState({ past: [], future: [], savedDoc: freshDoc })
@@ -250,6 +284,7 @@ export const useTabs = create<TabsState>()((set, get) => ({
     }
 
     set({ tabs: remaining, activeTabId: nextActiveId, draftTabs: updatedDrafts })
+    savePersistedDrafts(updatedDrafts)
 
     if (activeTabId === targetId) {
       const target = remaining.find((t) => t.id === nextActiveId)!
@@ -313,6 +348,7 @@ export const useTabs = create<TabsState>()((set, get) => ({
       activeTabId: restoredTab.id,
       draftTabs: remainingDrafts
     })
+    savePersistedDrafts(remainingDrafts)
 
     // 4. Switch to restored tab
     const restoredLang = restoredTab.language || 'telugu'
@@ -331,12 +367,15 @@ export const useTabs = create<TabsState>()((set, get) => ({
   },
 
   deleteDraft: (targetId) => {
-    set((s) => ({
-      draftTabs: s.draftTabs.filter((d) => d.id !== targetId)
-    }))
+    set((s) => {
+      const next = s.draftTabs.filter((d) => d.id !== targetId)
+      savePersistedDrafts(next)
+      return { draftTabs: next }
+    })
   },
 
   clearDrafts: () => {
+    savePersistedDrafts([])
     set({ draftTabs: [] })
   },
 

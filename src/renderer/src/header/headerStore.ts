@@ -14,7 +14,11 @@ export const DEFAULT_HEADER_CONFIG: NewspaperHeaderConfig = {
   enabled: true,
   showEarPanels: true,
   leftEarText: 'ప్రజా పక్షం - నిష్పాక్షిక వార్తలు',
-  rightEarText: 'ప్రత్యేక సంచిక'
+  rightEarText: 'ప్రత్యేక సంచిక',
+  logoDataUrl: null,
+  logoWidth: 0,
+  logoHeight: 0,
+  logoPosition: 'left'
 }
 
 interface HeaderStoreState {

@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, LargeBinary, String, Text, func
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, Integer, LargeBinary, String, Text, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -168,5 +168,87 @@ class PasswordResetOtp(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PaperHistory(Base):
+    """Per-user persistent newspaper design history."""
+
+    __tablename__ = "paper_history"
+
+    id: Mapped[str] = mapped_column(String(192), primary_key=True)
+    user_email: Mapped[str] = mapped_column(String(160), index=True)
+    paper_id: Mapped[str] = mapped_column(String(80))
+    title: Mapped[str] = mapped_column(String(300), default="Untitled Newspaper")
+    page_count: Mapped[int] = mapped_column(Integer, default=1)
+    news_count: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[int] = mapped_column(BigInteger, default=0, index=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+
+class ReporterLink(Base):
+    """Shareable reporter submission link owned by an editor."""
+
+    __tablename__ = "reporter_links"
+
+    token: Mapped[str] = mapped_column(String(64), primary_key=True)
+    editor_email: Mapped[str] = mapped_column(String(160), index=True)
+    edition_name: Mapped[str] = mapped_column(String(160), default="NewsDesk")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class Reporter(Base):
+    """Registered field reporter bound to a device + live selfie, pending editor approval."""
+
+    __tablename__ = "reporters"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    link_token: Mapped[str] = mapped_column(String(64), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    phone: Mapped[str] = mapped_column(String(40), default="")
+    email: Mapped[str] = mapped_column(String(160), default="")
+    area: Mapped[str] = mapped_column(String(120), default="")
+    device_id: Mapped[str] = mapped_column(String(120), index=True)
+    device_info: Mapped[str] = mapped_column(String(300), default="")
+    selfie_data: Mapped[str] = mapped_column(Text, default="")
+    # pending | approved | rejected
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    created_at: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class SecurityAlert(Base):
+    """Security notifications when a reporter link is opened on a new/unrecognized device."""
+
+    __tablename__ = "security_alerts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    link_token: Mapped[str] = mapped_column(String(64), index=True)
+    editor_email: Mapped[str] = mapped_column(String(160), index=True)
+    reporter_name: Mapped[str] = mapped_column(String(120), default="")
+    reporter_phone: Mapped[str] = mapped_column(String(40), default="")
+    device_id: Mapped[str] = mapped_column(String(120), default="")
+    device_info: Mapped[str] = mapped_column(String(300), default="")
+    message: Mapped[str] = mapped_column(String(500), default="")
+    seen: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class ReporterSubmission(Base):
+    """News stories + compressed images submitted by approved reporters."""
+
+    __tablename__ = "reporter_submissions"
+
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    link_token: Mapped[str] = mapped_column(String(64), index=True)
+    reporter_id: Mapped[str] = mapped_column(String(64), index=True)
+    reporter_name: Mapped[str] = mapped_column(String(120), default="")
+    reporter_area: Mapped[str] = mapped_column(String(120), default="")
+    title: Mapped[str] = mapped_column(String(500), default="")
+    subtitle: Mapped[str] = mapped_column(String(500), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    images: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # pending | imported | rejected
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    created_at: Mapped[int] = mapped_column(BigInteger, default=0)
 
 

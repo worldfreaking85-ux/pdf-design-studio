@@ -10,6 +10,8 @@ import { LoginPage, RegisterPage, ForgotPasswordModal, useAuth, AuthModals } fro
 import { NewDesignPage } from '@/new-design'
 import { Toast } from '@/components/Toast/Toast'
 import { VersionsModal } from '@/components/VersionsModal/VersionsModal'
+import { HistoryModal } from '@/components/HistoryModal/HistoryModal'
+import { ReportersModal } from '@/components/ReportersModal/ReportersModal'
 import { HeaderSettingsModal } from '@/header'
 import { ArticleModal } from '@/components/ArticleModal/ArticleModal'
 import { useDocumentGuards } from '@/hooks/useDocumentGuards'
@@ -40,6 +42,8 @@ function Workspace() {
       </main>
       <NewsModal />
       <VersionsModal />
+      <HistoryModal />
+      <ReportersModal />
       <HeaderSettingsModal />
       <ArticleModal />
       <AuthModals />

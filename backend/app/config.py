@@ -10,13 +10,14 @@ _ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=(_ENV_FILE, ".env"), env_prefix="ND_", extra="ignore")
 
-    database_url: str = "sqlite+aiosqlite:///./newsdesk.db"
+    database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/newsdesk"
     supabase_url: str = "https://ekgiqnpxnregupaozdkn.supabase.co"
     supabase_anon_key: str = "sb_publishable_0ffNrsV5BQLPgpk_irbzvw_NzzLWWZZ"
     secret_key: str = ""
     admin_token: str = ""
-    host: str = "127.0.0.1"
+    host: str = "0.0.0.0"
     port: int = 8765
+    public_url: str = ""
     fake_llm: bool = False
     layout_weights: str = ""
     paddle_python: str = ""

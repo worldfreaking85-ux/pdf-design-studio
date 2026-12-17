@@ -1,9 +1,10 @@
-import type { Block, PageSetup, TextBlock, ShapeBlock, StoryRole } from '@/editor/model/types'
-import { makeText, makeShape } from '@/editor/model/defaults'
+import type { Block, PageSetup, TextBlock, ShapeBlock, ImageBlock, StoryRole } from '@/editor/model/types'
+import { makeText, makeShape, makeImage } from '@/editor/model/defaults'
 import type { NewspaperHeaderConfig } from './types'
 
 export const MASTHEAD_HEIGHT = 88
 export const FOLIO_HEIGHT = 24
+export const HEADER_LOGO_ASSET_ID = '__header_logo__'
 
 /**
  * Creates authentic broadsheet Masthead blocks for Page 1:
@@ -117,46 +118,75 @@ export function createMastheadBlocks(
     blocks.push(rightBox, rightText)
   }
 
-  // 3. Central Newspaper Name (Main Masthead Brand)
+  // 3. Central Newspaper Name (Main Masthead Brand) + Optional Logo
   const centerW = config.showEarPanels ? totalW - earW * 2 - 16 : totalW
   const centerX = config.showEarPanels ? startX + earW + 8 : startX
+  const hasLogo = Boolean(config.logoDataUrl)
+  const logoPos = config.logoPosition || 'left'
 
-  const titleBlock: TextBlock = {
-    ...makeText('headline', setup, { x: centerX, y: startY, layerId }, config.name),
-    w: centerW,
-    h: 44,
-    autoHeight: false,
-    style: {
-      fontFamily: 'Gidugu, Suranna, Tiro Telugu, sans-serif',
-      fontSize: 50,
-      bold: true,
-      italic: false,
-      underline: false,
-      strike: false,
-      color: config.color || '#d32f2f',
-      highlight: null,
-      fill: null,
-      align: 'center',
-      valign: 'middle',
-      lineHeight: 1.0,
-      letterSpacing: 1,
-      wordSpacing: 0,
-      paragraphSpacing: 0,
-      indent: 0,
-      dropCap: false,
-      columns: 1,
-      columnGap: 0,
-      padding: 0
-    },
-    story: storyRef
+  if (hasLogo && logoPos === 'center') {
+    const logoBlock: ImageBlock = {
+      ...makeImage(setup, { x: centerX, y: startY, layerId }, HEADER_LOGO_ASSET_ID, config.logoWidth || 240, config.logoHeight || 80, 'contain'),
+      w: centerW,
+      h: config.tagline ? 44 : 56,
+      story: storyRef
+    }
+    blocks.push(logoBlock)
+  } else {
+    let textX = centerX
+    let textW = centerW
+    if (hasLogo && logoPos === 'left') {
+      const logoSize = 54
+      const logoBlock: ImageBlock = {
+        ...makeImage(setup, { x: centerX, y: startY + 2, layerId }, HEADER_LOGO_ASSET_ID, config.logoWidth || logoSize, config.logoHeight || logoSize, 'contain'),
+        w: logoSize,
+        h: logoSize,
+        story: storyRef
+      }
+      blocks.push(logoBlock)
+      textX = centerX + logoSize + 8
+      textW = Math.max(80, centerW - logoSize - 8)
+    }
+
+    const titleBlock: TextBlock = {
+      ...makeText('headline', setup, { x: textX, y: startY, layerId }, config.name),
+      w: textW,
+      h: 44,
+      autoHeight: false,
+      style: {
+        fontFamily: 'Gidugu, Suranna, Tiro Telugu, sans-serif',
+        fontSize: 50,
+        bold: true,
+        italic: false,
+        underline: false,
+        strike: false,
+        color: config.color || '#d32f2f',
+        highlight: null,
+        fill: null,
+        align: 'center',
+        valign: 'middle',
+        lineHeight: 1.0,
+        letterSpacing: 1,
+        wordSpacing: 0,
+        paragraphSpacing: 0,
+        indent: 0,
+        dropCap: false,
+        columns: 1,
+        columnGap: 0,
+        padding: 0
+      },
+      story: storyRef
+    }
+    blocks.push(titleBlock)
   }
-  blocks.push(titleBlock)
 
   // 4. Tagline (Under Title)
   if (config.tagline) {
+    const tagX = hasLogo && logoPos === 'left' ? centerX + 62 : centerX
+    const tagW = hasLogo && logoPos === 'left' ? Math.max(80, centerW - 62) : centerW
     const taglineBlock: TextBlock = {
-      ...makeText('caption', setup, { x: centerX, y: startY + 44, layerId }, config.tagline),
-      w: centerW,
+      ...makeText('caption', setup, { x: tagX, y: startY + 44, layerId }, config.tagline),
+      w: tagW,
       h: 14,
       autoHeight: false,
       style: {

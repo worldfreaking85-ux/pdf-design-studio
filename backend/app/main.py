@@ -18,7 +18,7 @@ from app.http import close_client, open_client
 from app.learning.learner import learner
 from app.providers.base import ProviderError
 from app.providers.router import NoModel
-from app.routes import admin, auth, billing, chat, health, images, learning, models, plan, references, review
+from app.routes import admin, auth, billing, chat, health, history, images, learning, models, plan, references, reporters, review
 from app.vision import layout_yolo, paddle_ocr
 
 
@@ -44,8 +44,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="NewsDesk AI", version="0.1.0", lifespan=lifespan, default_response_class=ORJSONResponse)
 
-for module in (health, models, chat, plan, review, references, images, learning, admin, auth, billing):
-    app.include_router(module.router, prefix="/api")
+for module in (health, models, chat, plan, review, references, images, learning, admin, auth, billing, history, reporters):
+    prefix = "" if module is reporters else "/api"
+    app.include_router(module.router, prefix=prefix)
 
 
 class ServerTiming:
