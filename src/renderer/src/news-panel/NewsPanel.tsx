@@ -1,3 +1,4 @@
+import { LeadTraining } from './LeadTraining'
 import './NewsPanel.css'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '@/components/ui/Icon'
@@ -100,6 +101,7 @@ export function NewsPanel() {
         </div>
       )}
 
+      {!showDesigned && orderMode === "manual" && news.length > 1 && <LeadTraining />}
       {/* Body: Scrollable area showing either Designed News or News Articles List */}
       <div className="news-scroll">
         {showDesigned ? <DesignedNews /> : <NewsArticleList />}

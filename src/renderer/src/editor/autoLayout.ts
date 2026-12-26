@@ -1,4 +1,4 @@
-import { checkPageBudget, leadProfile, newsValue } from './editionPolicy'
+import { fitPreferences, readExamples, checkPageBudget, leadProfile, newsValue } from './editionPolicy'
 /**
  * Auto-designs news stories onto pages: lead story big at the top, the rest
  * packed into the page columns (skyline packing). Every page is filled before
@@ -1762,6 +1762,15 @@ export async function designNews(
 
   const rawStories = unique.map((item) => makeStory(item, categoryOf[item.id] ?? 'general', plan?.stories[item.id]))
   const { orderMode, pageLimit } = useReporters.getState()
+  const preferences = fitPreferences(orderMode === 'ai' ? readExamples() : [])
+  if (orderMode === 'ai') {
+    for (const story of rawStories) {
+      // Protect urgent stories and respect the planner's nominated lead and front list.
+      if (story.importance < 9) {
+        story.importance = Math.max(1, Math.min(8.99, story.importance + preferences.boost(story.item)))
+      }
+    }
+  }
   const stories =
     orderMode === 'manual'
       ? rawStories
@@ -2604,7 +2613,9 @@ export async function designNews(
     const sharpAt = (l: LeadLayout, span: number): boolean =>
       lead!.item.images.slice(0, 2).every((id) => photoW(l, span) <= photoMaxW(id))
     const fits = leadLayouts(lead!, (l) => photoW(l, leadSpan))
-    const layout = plan?.layout && fits.includes(plan.layout) ? plan.layout
+    const preferred = preferences.layout(lead!.item.images.length)
+    const layout = preferred && fits.includes(preferred) ? preferred
+      : plan?.layout && fits.includes(plan.layout) ? plan.layout
       : fits.includes(profile.layout) ? profile.layout : fits[0]!
     leadArrangement = layout
     if (steps.clip) {

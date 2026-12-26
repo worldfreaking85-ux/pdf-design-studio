@@ -523,3 +523,18 @@
   height: 16px;
   stroke-width: 2.4;
 }
+
+.lead-training {
+  padding: 8px 12px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.lead-training summary { cursor: pointer; font-weight: 700; }
+.lead-training p { color: var(--muted); margin: 6px 0; }
+.lead-training label, .lead-training .news-order-pills {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}

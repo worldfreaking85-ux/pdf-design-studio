@@ -1,5 +1,5 @@
 import { useReporters } from '@/store/reportersStore'
-import { newsValue, leadProfile, checkPageBudget, PageBudgetError } from './editionPolicy'
+import { recordLead, fitPreferences, newsValue, leadProfile, checkPageBudget, PageBudgetError } from './editionPolicy'
 import { designNews, validateLayoutGeometry, getStoryWrapMode, type DesignResult } from './autoLayout'
 import { makeText } from './model/defaults'
 import type { Block, NewsItem, ShapeBlock } from './model/types'
@@ -59,6 +59,19 @@ export async function runAutoLayoutRegressionTests(): Promise<{ tests: string[];
   assert(newsValue('రాష్ట్రవ్యాప్తంగా వరద హెచ్చరిక', '') > newsValue('సన్మాన సభ', 'సభ '.repeat(800)), 'Urgent alerts outrank long routine reports')
   assert(leadProfile(0, true).layout === 'columns', 'Text-only leads must not reserve a photo')
   assert(leadProfile(2, true).layout !== leadProfile(2, false).layout, 'Visual leads need a distinct treatment')
+  const publicNews = { id: 'public', text: 'తాగునీటి సరఫరా', images: ['photo'] }
+  const sports = { id: 'sports', text: 'జాతీయ పోటీల్లో స్వర్ణం', images: [] }
+  const saved = recordLead([], [publicNews, sports], 'photoSide')
+  const nextPublic = { id: 'new', text: 'రైతుల సమస్యలపై చర్చ', images: [] }
+  const nextSports = { id: 'other', text: 'ప్రపంచకప్ పోటీలు', images: [] }
+  const trained = fitPreferences(saved)
+  assert(newsValue('', nextPublic.text) === newsValue('', nextSports.text), 'Fixture needs a baseline tie')
+  assert(trained.boost(nextPublic) > trained.boost(nextSports), 'New public service report should win the tie')
+  assert(trained.layout(1) === 'photoSide' && !trained.layout(2), 'Photo preference respects image count')
+  assert(!JSON.stringify(saved).includes(publicNews.text), 'Do not save the story text')
+  const revised = recordLead(saved, [sports, publicNews], 'auto')
+  assert(revised.length === 1 && fitPreferences(revised).boost(nextSports) > 0, 'Corrections replace the same batch')
+  assert(fitPreferences(revised.slice(0, -1)).boost(nextSports) === 0, 'Removing training restores baseline')
   checkPageBudget(12, 12)
   let blocked = false
   try { checkPageBudget(13, 12) } catch (error) { blocked = error instanceof PageBudgetError }
