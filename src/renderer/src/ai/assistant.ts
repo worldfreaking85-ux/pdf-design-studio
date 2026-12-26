@@ -17,7 +17,8 @@ import type { Block, NewsItem, TextBlock } from '@/editor/model/types'
 import { findNews } from '@/editor/news'
 import { activeLayerId } from '@/editor/state'
 import { capturePage, scrollPageIntoView } from '@/editor/viewport'
-import { CATEGORY_COLOR, PASTEL_BORDER_COLORS } from '@/editor/paperStyle'
+import { applyMatchingColors } from '@/editor/editionColors'
+import { fitEdition } from '@/editor/editionFit'
 import { setStoryCategory, type DesignedStory } from '@/editor/stories'
 import { useChat } from '@/store/chatStore'
 import { useDesign } from '@/store/designStore'
@@ -119,7 +120,7 @@ export async function startNewsReview(): Promise<void> {
     const [plan] = await Promise.all([planNews(news), wait(AI_REPLY_DELAY_MS)])
     pending = plan && toDesignPlan(plan, news)
     const report = buildNewsReport(news, pending?.categoryOf)
-    const preview = await designNews(news, report.categoryOf, pending ?? undefined, { dryRun: true })
+    const preview = await fitEdition(news, report.categoryOf, pending ?? undefined, { dryRun: true })
     previewRun = preview.run
     if (pending && preview?.run !== undefined) pending = { ...pending, run: preview.run, plannedPages: preview.pages }
     const by = plan
@@ -547,7 +548,7 @@ async function artDirector(result: DesignResult, plan: PlannedDesign | undefined
   if (!plan) return { ...unchanged, review }
   const [fixed, changed] = withFixes(plan, review.fixes, news)
   if (!changed.length || useDocument.getState().doc !== designed || !useDocument.getState().undo()) return { ...unchanged, review }
-  const again = await designNews(useDocument.getState().doc.news, categoryOf, fixed, { run: plan.run })
+  const again = await fitEdition(useDocument.getState().doc.news, categoryOf, fixed, { run: plan.run })
   return { result: again, review, changed }
 }
 
@@ -580,6 +581,7 @@ function doneText(checked: Checked, plan: PlannedDesign | undefined, undo = 'Ctr
         `${result.repeats.map((r) => `News ${r.of}`).join(', ')}, so each is printed once. `
       : '') +
     '\n🎨 [ఎడిటోరియల్ ఆర్ట్ డైరెక్షన్]: అథెంటిక్ బ్లాక్ హెడ్‌లైన్స్, పేజీకి గరిష్టంగా 2 వార్తలకే నిర్దేశిత పాస్టెల్ బ్యాక్‌గ్రౌండ్ రంగులు (మిగిలినవి క్లీన్ వైట్ పేపర్), ఫోటో షేప్స్, పేజీల వారీగా U-Shape & L-Shape టెక్స్ట్ రాపింగ్ వర్తింపజేయబడ్డాయి.\n\n' +
+    (result.trials ? `Compared ${result.trials.length} layouts. Selected ${result.density} spacing. ` : '') +
     spaceNotice +
     'Click the designed-news icon (page with a sparkle) next to “News article” to see every designed story — click the pencil on any story you don’t like and fix it with the tools. ' +
     `I’ll watch your edits and learn from them. ${undo}\n\n` +
@@ -590,50 +592,7 @@ function doneText(checked: Checked, plan: PlannedDesign | undefined, undo = 'Ctr
 }
 
 
-/** Editorial styling: section colors applied to category kickers and boxed borders; headlines remain authoritative black. */
-function applyMatchingColors(pageIds: readonly string[]): void {
-  const wanted = new Set(pageIds)
-  useDocument.getState().commit((doc) => ({
-    ...doc,
-    pages: doc.pages.map((page) => {
-      if (!wanted.has(page.id)) return page
-      return {
-        ...page,
-        blocks: page.blocks.map((block) => {
-          if (!block.story || !CATEGORIES.includes(block.story.category as NewsCategory)) return block
-          const accent = CATEGORY_COLOR[block.story.category as NewsCategory]
-          if (block.type === 'shape' && block.story.role === 'panel') {
-            // Keep the story background pastel fill intact; stroke with matching pastel border
-            if (block.fill) {
-              const strokeColor = PASTEL_BORDER_COLORS[block.fill] ?? accent
-              return {
-                ...block,
-                stroke: strokeColor,
-                strokeWidth: 1.5
-              }
-            }
-            return block
-          }
-          if (block.type === 'text') {
-            if (block.story.role === 'kicker') {
-              return { ...block, style: { ...block.style, color: accent } }
-            }
-            if (block.story.role === 'headline') {
-              // Maintain crisp white ink on solid reverse banners (e.g. red lead banner) and ensure center alignment
-              if (block.style.fill && block.style.color === '#ffffff') {
-                return { ...block, style: { ...block.style, align: 'center' } }
-              }
-              // Keep headlines in crisp, authoritative broadsheet black ink and centered
-              return { ...block, style: { ...block.style, color: '#111111', fill: null, align: 'center' } }
-            }
-          }
-          return block
-        })
-      }
-    })
-  }))
-}
-
+/** Offer matching accents after manual layout. */
 function askForColor(typingId: string, done: string, result: DesignResult): void {
   const doc = useDocument.getState().doc
   const pageIds = [...new Set(result.pages)].map((n) => doc.pages[n - 1]?.id).filter((id): id is string => !!id)
@@ -661,7 +620,7 @@ export async function answerDesign(messageId: string, allow: boolean): Promise<v
     colorSession = null
     if (allow) {
       applyMatchingColors(pages)
-      chat.say('Editorial color theme applied: section borders, category labels, and headline accents are highlighted while keeping a clean white newspaper background. Ctrl+Z removes the color pass.')
+      chat.say('Applied headline accents, section borders and category labels. Ctrl+Z removes the color pass.')
     } else {
       chat.say('Okay — I kept the completed pages without the additional color theme.')
     }
@@ -688,7 +647,7 @@ export async function answerDesign(messageId: string, allow: boolean): Promise<v
     const plan = pending?.ids === newsIds(news) ? pending : undefined
     pending = null
     const categoryOf = buildNewsReport(news, plan?.categoryOf).categoryOf
-    const [first] = await Promise.all([designNews(news, categoryOf, plan, { run: plan?.run ?? previewRun }), wait(AI_REPLY_DELAY_MS / 2)])
+    const [first] = await Promise.all([fitEdition(news, categoryOf, plan, { run: plan?.run ?? previewRun }), wait(AI_REPLY_DELAY_MS / 2)])
     if (first.review && useModels.getState().online) {
       typingId = useChat.getState().replace(
         typingId!,

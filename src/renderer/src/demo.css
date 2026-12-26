@@ -1,0 +1,14 @@
+*{box-sizing:border-box}body{margin:0;background:#e5e9ed;font:14px Arial,sans-serif;color:#152839}
+main{display:flex}aside{width:355px;flex:none;background:white;padding:22px;position:sticky;top:0;height:100vh;overflow:auto}
+article{margin:auto;padding:14px 0;align-self:flex-start;margin-top:0}
+h1{letter-spacing:-1px;margin:0 0 24px}small{color:#056aa8}fieldset{border:none;padding:0;margin:0;min-width:0}
+label,input,textarea,button{display:block;width:100%;font:inherit}label{margin-top:12px}
+textarea,input,button{margin:7px 0 14px;border:1px solid #cad5df;border-radius:6px;padding:9px}
+textarea{height:30vh;font:14px/1.65 "Noto Sans Telugu",sans-serif}
+button{background:#095588;color:white;cursor:pointer;font-weight:bold;padding:12px}button:disabled{opacity:.5}
+summary{cursor:pointer;padding:8px 0}section{font-size:13px;line-height:1.45}section p{margin:6px 0}
+.paper{position:relative;background:white;overflow:hidden;margin-bottom:22px}
+.txt-read-more-overlay{display:none!important}
+@media screen and (max-width:850px){main{display:block}aside{width:100%;height:auto;position:static}textarea{height:130px}.paper{margin:0 auto 16px}}
+@page{size:330mm 520mm;margin:0}
+@media print{body,main,article{display:block;margin:0;padding:0;background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}aside{display:none}.paper{zoom:1!important;margin:0;break-after:page}.paper:last-child{break-after:auto}}

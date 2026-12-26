@@ -1,3 +1,4 @@
+import { fitEdition, fitCost } from './editionFit'
 import { useReporters } from '@/store/reportersStore'
 import { recordLead, fitPreferences, newsValue, leadProfile, checkPageBudget, PageBudgetError } from './editionPolicy'
 import { designNews, validateLayoutGeometry, getStoryWrapMode, type DesignResult } from './autoLayout'
@@ -235,12 +236,15 @@ export async function runAutoLayoutRegressionTests(): Promise<{ tests: string[];
     }
     assert(rejected && useDocument.getState().doc === before, 'Page limit must stop replacement before commit')
     useReporters.getState().setPageLimit(12)
-    result = await designNews(
+    result = await fitEdition(
       news,
       Object.fromEntries(news.map((item) => [item.id, 'general' as const])),
       plan,
       { dryRun: false, run: 1 }
     )
+    assert(result.trials?.length, 'Expected measured edition trials')
+    assert(fitCost(result) < fitCost({ ...result, pages: [1], faults: 1 }), 'Never trade overflow for fewer pages')
+    assert(!result.faults, 'Chosen edition must pass geometry checks')
     const designedDoc = useDocument.getState().doc
     for (const page of designedDoc.pages) {
       const pageN = designedDoc.pages.indexOf(page) + 1
@@ -297,6 +301,6 @@ export async function runAutoLayoutRegressionTests(): Promise<{ tests: string[];
     tests: ['long Telugu headline/body', 'fixed-frame text overflow', 'page bounds', 'inter-story overlap', 'multi-page story retention'],
     pages: result.pages.length,
     continued: result.continued,
-    notes: result.notes
+    notes: [...result.notes, JSON.stringify(result.trials)]
   }
 }

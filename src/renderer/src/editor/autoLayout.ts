@@ -138,7 +138,18 @@ function hash(text: string): number {
 const jumpTo = (page: number): string => `(మిగతా ${page}వ పేజీలో...)`
 const jumpFrom = (page: number): string => `${page}వ పేజీ తరువాయి`
 
+const typeSettings = {
+  compact: { delta: -1, lineHeight: 1.36, paragraphSpacing: 2 },
+  balanced: { delta: -0.5, lineHeight: 1.41, paragraphSpacing: 3 },
+  open: { delta: 1, lineHeight: 1.53, paragraphSpacing: 6 },
+  large: { delta: 2, lineHeight: 1.53, paragraphSpacing: 6 },
+  feature: { delta: 4, lineHeight: 1.58, paragraphSpacing: 6 }
+}
+export type Density = 'standard' | keyof typeof typeSettings
 export interface DesignResult {
+  density?: Density
+  faults?: number
+  trials?: { density: string; pages: number; faults: number; slack: number }[]
   stories: number
   /** 1-based page numbers that received stories. */
   pages: number[]
@@ -210,6 +221,7 @@ export interface FrontRest {
  * continued parts and the other stories on the following pages. Only `inside` changes the document.
  */
 export interface DesignSteps {
+  density?: Density
   run?: number
   /** Measures and lays out the whole edition without changing the document. */
   dryRun?: boolean
@@ -1793,6 +1805,11 @@ export async function designNews(
 
   const memory = useAiMemory.getState()
   const styles = roleStyles(setup, memory)
+  const density = steps.density ?? 'standard'
+  if (density !== 'standard') {
+    const { delta, lineHeight, paragraphSpacing } = typeSettings[density]
+    styles.body = { ...styles.body, fontSize: Math.max(13, styles.body.fontSize + delta), lineHeight, paragraphSpacing }
+  }
   const ctx: BuildContext = {
     setup,
     layerId: activeLayerId(),
@@ -2995,12 +3012,47 @@ export async function designNews(
     return each * gaps
   }
 
-  /**
-   * After everything is placed and measured: an empty strip at the foot of a column is closed first
-   * by letting the last story's photo take its natural shape, then by opening the story gaps above a
-   * little. Whatever is left stays as white space (reported when large). Type is never enlarged or
-   * shrunk, and the sheet is kept as it was if the result would overlap or run off the page.
-   */
+  // Fit the final full-width body in each independent stack. Never stretch a
+  // frame without re-typesetting its text, or move part of an inset/jump.
+  const fitStack = (boxes: StoryBox[], foot: StoryBox, spare: number): number => {
+    const stack = boxes.filter(b => b.c0 === foot.c0 && b.c1 === foot.c1).sort((a, b) => a.y0 - b.y0)
+    if (boxes.some(b => !stack.includes(b) && b.c0 <= foot.c1 && b.c1 >= foot.c0 && b.y1 > stack[0]!.y0)) return spare
+    const endings = stack.map(box => box.blocks.find((b): b is TextBlock =>
+      b.type === 'text' && b.story?.role === 'body' && b.y + b.h >= box.y1 - 1 &&
+      b.w >= box.x1 - box.x0 - 1 && !b.style.dropCap && b.text.length > 80))
+    let remainingHeight = endings.reduce((sum, b) => sum + (b?.h ?? 0), 0)
+    let offset = 0
+    for (const [i, box] of stack.entries()) {
+      if (offset) shift(box, offset)
+      const body = endings[i]
+      if (!body || spare < 2) continue
+      const target = Math.floor(spare * body.h / remainingHeight)
+      remainingHeight -= body.h
+      let best = 0
+      let chosen = body.style
+      for (const extra of [0, .5, 1]) {
+        for (const leading of [.04, .08, .12, .16]) {
+          const style = { ...body.style, fontSize: body.style.fontSize + extra,
+            lineHeight: Math.min(1.68, body.style.lineHeight + leading) }
+          const h = measureText(body.text, style, body.w)
+          const gain = h - body.h
+          if (gain <= best || gain > target) continue
+          const overflow = textOverflow(body.text, style, body.w, h)
+          if (overflow.vertical > 1 || overflow.horizontal > 1) continue
+          chosen = style
+          best = gain
+        }
+      }
+      body.style = chosen
+      body.h += best
+      box.y1 += best
+      offset += best
+      spare -= best
+    }
+    return spare
+  }
+
+  // Roll back the whole sheet on collision or a failed bounds check.
   const rebalance = (sheet: Sheet): void => {
     const before = sheet.blocks
     sheet.blocks = sheet.blocks.map((b) => ({ ...b }))
@@ -3011,18 +3063,8 @@ export async function designNews(
       const last = Array.from({ length: box.c1 - box.c0 + 1 }, (_, i) => box.c0 + i).every((c) => foot(c) <= box.y1 + 0.5)
       if (!last || room < FOOT_SLACK) continue
       room -= growPhoto(box, room)
+      if (!steps.clip && room >= FOOT_SLACK) room = fitStack(boxes, box, room)
       if (room >= FOOT_SLACK) openGaps(boxes, box, room)
-      const remainingRoom = bottom - box.y1
-      if (remainingRoom > 2 && remainingRoom < contentH * 0.45) {
-        const bodyBlock = box.blocks.filter((b): b is TextBlock => b.type === 'text' && b.story?.role === 'body').at(-1)
-        if (bodyBlock && bodyBlock.y + bodyBlock.h >= box.y1 - 10) {
-          const addH = Math.min(remainingRoom, bottom - (bodyBlock.y + bodyBlock.h))
-          if (addH > 0) {
-            bodyBlock.h += addH
-            box.y1 += addH
-          }
-        }
-      }
     }
     const after = storyBoxes(sheet)
     const fits = sheet.blocks.every((b) => !b.story || b.y + b.h <= bottom + 1)
@@ -3671,7 +3713,7 @@ export async function designNews(
   if (front) addPanels(front)
 
   if (headerConfig.enabled) {
-    if (headerConfig.logoDataUrl) {
+    if (headerConfig.logoDataUrl && !steps.dryRun) {
       useDocument.setState((s) => ({
         assets: {
           ...s.assets,
@@ -3763,10 +3805,12 @@ export async function designNews(
     }
   }
 
+  let faults = 0
   const placed = new Set<string>()
   for (const sheet of laidOut) {
     const geometry = validateLayoutGeometry(sheet.blocks, setup.width, setup.height)
     const pageLabel = `Page ${sheet.pageN}:`
+    faults += geometry.outOfBounds.length + geometry.overlaps.length
     if (geometry.outOfBounds.length) {
       notes.push(`${pageLabel} ${geometry.outOfBounds.length} story block(s) extend beyond the page edge.`)
     }
@@ -3780,14 +3824,17 @@ export async function designNews(
       if (block.type !== 'text' || block.autoHeight) continue
       const overflow = textOverflow(block.text, block.style, block.w, block.h)
       if (overflow.horizontal > 1 || overflow.vertical > 1) {
+        faults++
         notes.push(`${pageLabel} text in “${block.text.slice(0, 40)}” exceeds its frame by ${Math.ceil(Math.max(overflow.horizontal, overflow.vertical))} px.`)
       }
     }
   }
   const missing = stories.filter((story) => !placed.has(story.item.id))
   if (missing.length) notes.push(`Layout validation: ${missing.length} story/stories have no placed blocks (${missing.map((story) => `News ${story.item.n}`).join(', ')}).`)
+  faults += missing.length
   if (steps.dryRun) {
     return {
+      faults, density,
       stories: stories.length,
       pages: [...new Set(laidOut.map((s) => s.pageN))],
       continued,
@@ -3848,7 +3895,7 @@ export async function designNews(
   useView.getState().set({ activePageId: first, editingId: null })
   requestAnimationFrame(() => scrollPageIntoView(first))
   const pageNs = laidOut.map((s) => pages.findIndex((p) => p.id === s.pageId) + 1)
-  return { stories: stories.length, pages: pageNs, continued, repeats, notes, review, run, spaceReports, spaceDecision }
+  return { faults, density, stories: stories.length, pages: pageNs, continued, repeats, notes, review, run, spaceReports, spaceDecision }
 }
 
 /**

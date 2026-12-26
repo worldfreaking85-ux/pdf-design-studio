@@ -155,7 +155,7 @@ export function createMastheadBlocks(
       h: 44,
       autoHeight: false,
       style: {
-        fontFamily: 'Gidugu, Suranna, Tiro Telugu, sans-serif',
+        fontFamily: 'Gidugu, Suranna, Anek Telugu, Noto Sans Telugu, sans-serif',
         fontSize: 50,
         bold: true,
         italic: false,
