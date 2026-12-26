@@ -686,7 +686,9 @@ class TargetedRefinementEngine:
             # 5. Re-render corrected blueprint via Step 3
             try:
                 current_edition = render_edition_from_blueprint(
-                    current_blueprint, publication_key=publication_key
+                    current_blueprint, publication_key=publication_key,
+                    all_stories_pool=analysis_batch.stories if analysis_batch else None,
+                    date_str=current_edition.editionDate,
                 )
             except Exception:
                 break

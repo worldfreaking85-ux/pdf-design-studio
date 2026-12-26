@@ -361,7 +361,9 @@ def test_twenty_one_plus_stories_pagination():
     assert edition.diagnostics.totalPages >= 4
     assert len(edition.pages) >= 4
     # All 24 stories accounted for across pages
-    assert edition.diagnostics.totalStoriesPlaced >= 20
+    assert edition.diagnostics.totalStoriesPlaced == 24
+    assert {s.storyId for page in edition.pages for s in page.stories} == {s.storyId for s in stories_21}
+    assert not any(s.isContinued for page in edition.pages for s in page.stories)
     assert edition.pages[0].pageIndex == 1
     assert edition.pages[1].pageIndex == 2
     assert edition.pages[2].pageIndex == 3
@@ -379,6 +381,8 @@ def test_continuation_across_columns_and_pages():
     batch = EditorialAnalysisBatch(edition={"targetRegion": "Telangana"}, stories=stories[:4], summary={"total": 12})
     blueprint = build_design_blueprint_from_batch(batch)
 
+    source = " ".join(f"కథనం సంఖ్య {i} ప్రధాన సమాచారం." for i in range(500))
+    blueprint.stories[0].body.text = source
     edition = render_edition_from_blueprint(blueprint, all_stories_pool=stories)
 
     # Lead story on Page 1 continues on Page 2
@@ -392,6 +396,8 @@ def test_continuation_across_columns_and_pages():
     p2_resumed = next((s for s in edition.pages[1].stories if s.continuedFromPage == 1), None)
     assert p2_resumed is not None
     assert "1వ పేజీ తరువాయి" in p2_resumed.headlineBlock.text
+    assert " ".join(b.text for s in [p1_lead, p2_resumed] for b in s.bodyBlocks).split() == source.split()
+    assert blueprint.stories[0].body.text == source
 
 
 # ---------------------------------------------------------------------------
@@ -500,3 +506,28 @@ def test_invalid_blueprint_and_unsupported_composition_fallback():
     # Renderer safely handles and renders standard blocks without crashing
     assert len(edition.pages[0].stories) == 1
     assert edition.pages[0].stories[0].bodyBlocks[0].text != ""
+
+
+def test_twelve_page_boundary_and_overflow():
+    from app.composition_renderer import EditionCapacityError
+
+    stories = [make_dummy_analysis_story(f"district-{i}", f"స్థానిక వార్త {i}") for i in range(75)]
+    batch = EditorialAnalysisBatch(edition={}, stories=stories[:5], summary={})
+    blueprint = build_design_blueprint_from_batch(batch)
+    capacity = min(len(blueprint.stories), 5) + 11 * 6
+    edition = render_edition_from_blueprint(blueprint, all_stories_pool=stories[:capacity])
+    assert len(edition.pages) == 12
+    assert edition.diagnostics.totalStoriesPlaced == capacity
+    with pytest.raises(EditionCapacityError):
+        render_edition_from_blueprint(blueprint, all_stories_pool=stories[:capacity + 1])
+
+
+def test_local_editor_prioritizes_alerts_over_long_photo_reports():
+    from app.learning.suggest import plan_without_ai
+    from app.schemas import NewsIn
+
+    items = [
+        NewsIn(id="event", text="వార్షికోత్సవ సభలో సన్మానం " * 50, images=3),
+        NewsIn(id="urgent", text="జిల్లావ్యాప్తంగా వరద హెచ్చరిక"),
+    ]
+    assert plan_without_ai({"stories": []}, items)["lead_id"] == "urgent"

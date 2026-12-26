@@ -783,12 +783,13 @@ class DeterministicPreflightAuditor:
 # ---------------------------------------------------------------------------
 
 def find_system_telugu_font() -> str | None:
-    """Finds an installed Telugu font on Windows, or returns None to use fallback."""
+    """Finds an installed Telugu font on Windows or Linux, or returns None to use fallback."""
     candidates = [
         "C:/Windows/Fonts/Nirmala.ttc",
         "C:/Windows/Fonts/NirmalaB.ttc",
         "C:/Windows/Fonts/gautami.ttf",
         "C:/Windows/Fonts/arial.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSansTelugu-Regular.ttf",
     ]
     for c in candidates:
         if os.path.exists(c):

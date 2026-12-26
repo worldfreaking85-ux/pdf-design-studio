@@ -1,0 +1,33 @@
+{
+  "intercept": 4.684019,
+  "features": [
+    {
+      "pattern": "రెడ్ అలర్ట్|అత్యవసర|తుఫా|వరద|భూకంప|ప్రాణనష్ట|evacuation|red alert|earthquake|cyclone",
+      "weight": 2.901038
+    },
+    {
+      "pattern": "హెచ్చరిక|ఖాళీ చేయ|రద్దు|మూసివేత|నిషేధ|అమలు|ఆమోద|తీర్పు|ప్రకటన|warning|closure|approved|verdict",
+      "weight": 1.312088
+    },
+    {
+      "pattern": "రాష్ట్రవ్యాప్త|దేశవ్యాప్త|జిల్లావ్యాప్త|రాష్ట్రమంత|లక్షల మంది|కోట్ల మంది|statewide|nationwide",
+      "weight": 1.309868
+    },
+    {
+      "pattern": "బడ్జెట్|ఎన్నిక|ఆసుపత్ర|తాగునీ|పరీక్షల|రైతుల|విద్యుత్|ప్రభుత్వ|budget|election|drinking water|hospital",
+      "weight": 1.269163
+    },
+    {
+      "pattern": "సన్మాన|జన్మదిన|శుభాకాంక్ష|వార్షికోత్సవ|birthday|felicitation",
+      "weight": -2.506189
+    },
+    {
+      "pattern": "విజేత|స్వర్ణం|ప్రపంచకప్|చాంపియన్|championship|world cup",
+      "weight": 1.272609
+    },
+    {
+      "pattern": "ప్రమాదం|మృతి|గాయాలు|పేలుడు|accident|explosion",
+      "weight": 1.83593
+    }
+  ]
+}

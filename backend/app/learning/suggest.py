@@ -3,6 +3,9 @@ What the learned models say about a batch of new news: category, importance,
 sizes, the layout template, similar real headlines and the guidelines. The page
 planner gives this to the AI model, and uses it alone when no AI model answers.
 """
+import json
+import re
+from pathlib import Path
 from collections import Counter
 from typing import Any
 
@@ -104,17 +107,25 @@ def as_prompt(learned: dict[str, Any]) -> str:
     return "\n".join(lines).strip()
 
 
+_MODEL = json.loads(Path(__file__).with_name("priority.json").read_text(encoding="utf8"))
+
+
+def _priority(text: str) -> int:
+    score = _MODEL["intercept"] + sum(f["weight"] for f in _MODEL["features"]
+                                     if re.search(f["pattern"], text[:420], re.I))
+    return max(1, min(10, int(score + 0.5)))
+
+
 def plan_without_ai(learned: dict[str, Any], news: list[NewsIn]) -> dict[str, Any]:
     """A page plan from the learned models alone, in the planning model's reply shape."""
     by_id = {s["id"]: s for s in learned["stories"]}
     stories = [{
         "id": n.id,
-        "importance": (by_id.get(n.id) or {}).get("importance") or 5,
+        "importance": (by_id.get(n.id) or {}).get("importance") or _priority(n.text),
         "category": (by_id.get(n.id) or {}).get("category") or "general",
         "headline": _first_line(n.text),
         "summary": "",
         "related": [],
     } for n in news]
-    length = {n.id: len(n.text) for n in news}
-    lead = max(stories, key=lambda s: (s["importance"], length[s["id"]]))["id"] if stories else ""
+    lead = max(stories, key=lambda s: s["importance"])["id"] if stories else ""
     return {"lead_id": lead, "stories": stories}

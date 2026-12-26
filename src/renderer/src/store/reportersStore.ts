@@ -62,6 +62,8 @@ interface ReportersState {
   reporters: ReporterRecord[]
   alerts: SecurityAlertRecord[]
   submissions: ReporterSubmissionRecord[]
+  pageLimit: number
+  setPageLimit: (limit: number) => void
   orderMode: NewsOrderMode
   loading: boolean
   setOrderMode: (mode: NewsOrderMode) => void
@@ -94,7 +96,9 @@ export const useReporters = create<ReportersState>()((set, get) => ({
   reporters: [],
   alerts: [],
   submissions: [],
-  orderMode: 'manual',
+  orderMode: 'ai',
+  pageLimit: 12,
+  setPageLimit: (limit) => set({ pageLimit: Math.max(1, Math.min(12, Math.round(limit) || 12)) }),
   loading: false,
 
   setOrderMode: (orderMode) => set({ orderMode }),

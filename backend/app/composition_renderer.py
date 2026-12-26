@@ -18,6 +18,7 @@ Implements:
 from __future__ import annotations
 
 import math
+import re
 import uuid
 from typing import Any, Literal
 from pydantic import BaseModel, Field
@@ -727,7 +728,7 @@ class ProfessionalNewspaperRenderer:
         - Stories crossing page boundaries are linked with (మిగతా Xవ పేజీలో...) and (Xవ పేజీ తరువాయి).
         """
         edition_id = f"ed-{uuid.uuid4().hex[:10]}"
-        stories_to_place = blueprint.stories.copy()
+        stories_to_place = [s.model_copy(deep=True) for s in blueprint.stories]
 
         # If a larger pool of 21+ stories is provided, synthesize extra story blueprints for pagination
         extra_stories = []
@@ -739,15 +740,10 @@ class ProfessionalNewspaperRenderer:
 
         # Decide total pages based on story volume
         total_items = len(stories_to_place) + len(extra_stories)
-        # Front page takes 3-6 stories; inside pages take 6-8 stories each
-        if total_items >= 21:
-            total_pages = 4
-        elif total_items >= 12:
-            total_pages = 3
-        elif total_items >= 6:
-            total_pages = 2
-        else:
-            total_pages = 1
+        front_capacity = min(len(stories_to_place), 5)
+        total_pages = 1 + math.ceil((total_items - front_capacity) / 6)
+        if total_pages > 12:
+            raise EditionCapacityError(f"Need {total_pages} pages. Split the edition (12 maximum).")
 
         pages: list[RenderedPage] = []
         placed_story_ids: set[str] = set()
@@ -759,17 +755,32 @@ class ProfessionalNewspaperRenderer:
         p1_stories: list[RenderedStoryComposition] = []
 
         # Stories allocated to Page 1
-        front_capacity = min(len(stories_to_place), 5 if total_pages > 1 else len(stories_to_place))
         p1_candidates = stories_to_place[:front_capacity]
         inside_candidates = stories_to_place[front_capacity:]
 
+        continuation = ""
         for s_bp in p1_candidates:
             rendered_comp = self._render_story_composition(s_bp, page_index=1)
+            # Split at an actual source word boundary, only when the lead overflows.
+            if not p1_stories and total_pages > 1 and len(rendered_comp.bodyBlocks) == 1:
+                block = rendered_comp.bodyBlocks[0]
+                rows = max(1, int((block.geometry.height - 16) / (block.fontSizePt * 1.3)))
+                lines = block.linesRendered
+                capacity = rows * max(1, block.columns)
+                if len(lines) > capacity:
+                    words = sum(len(line.split()) for line in lines[:capacity])
+                    spans = list(re.finditer(r"\S+", s_bp.body.text))
+                    if 0 < words < len(spans):
+                        split = spans[words].start()
+                        continuation = s_bp.body.text[split:]
+                        s_bp.body.text = s_bp.body.text[:split].rstrip()
+                        rendered_comp = self._render_story_composition(s_bp, page_index=1)
+                        rendered_comp.bodyBlocks[0].geometry.height = max(1, block.geometry.height - 16)
             p1_stories.append(rendered_comp)
             placed_story_ids.add(s_bp.storyId)
 
         # If a story is continued to inside page
-        if total_pages > 1 and p1_stories:
+        if continuation:
             lead_comp = p1_stories[0]
             lead_comp.isContinued = True
             lead_comp.continuedToPage = 2
@@ -831,11 +842,9 @@ class ProfessionalNewspaperRenderer:
             y_start = self.grid.printable_top_pt() - 20.0  # folio is small
             avail_h = self.grid.printable_bottom_pt() - y_start
             cols_per_row = 3
-            col_span = self.grid.columns // cols_per_row
-            row_h = round(avail_h / 2.0 - 10.0, 2)
 
             # Stories for this page (up to 6 stories per inside page: 2 rows x 3 columns)
-            p_items_count = min(len(remaining_pool), 6)
+            p_items_count = math.ceil(len(remaining_pool) / (total_pages - p_idx + 1))
             current_page_items = [remaining_pool.pop(0) for _ in range(p_items_count)]
 
             # Check if Lead story resumes on Page 2
@@ -860,7 +869,7 @@ class ProfessionalNewspaperRenderer:
                         update={"text": resumed_h, "fontSizePt": 16.0}
                     ),
                     body=blueprint.stories[0].body.model_copy(
-                        update={"text": "ప్రధాన వార్త కొనసాగింపు వివరాలు: ప్రభుత్వ వర్గాల సమాచారం ప్రకారం...", "columns": 3}
+                        update={"text": continuation, "columns": 3}
                     ),
                     bottomDivider=True,
                     rightDivider=False,
@@ -869,16 +878,18 @@ class ProfessionalNewspaperRenderer:
                 resumed_comp.isContinued = True
                 resumed_comp.continuedFromPage = 1
                 p_stories.append(resumed_comp)
-                placed_story_ids.add(f"{lead_ref.storyId}-cont")
                 y_start += round(avail_h * 0.32 + 8.0, 2)
                 avail_h -= round(avail_h * 0.32 + 8.0, 2)
-                row_h = round(avail_h - 10.0, 2)
+            rows = math.ceil(p_items_count / cols_per_row)
+            row_h = round(avail_h / rows - 10.0, 2)
 
             # Place grid stories
             for i, item_bp in enumerate(current_page_items):
-                col_i = i % cols_per_row
-                row_i = i // cols_per_row
-                x_pos = self.grid.column_x_pt(col_i * col_span)
+                row_i, col_i = divmod(i, cols_per_row)
+                row_size = min(cols_per_row, p_items_count - row_i * cols_per_row)
+                start_col = col_i * self.grid.columns // row_size
+                col_span = (col_i + 1) * self.grid.columns // row_size - start_col
+                x_pos = self.grid.column_x_pt(start_col)
                 w_pos = self.grid.column_span_width_pt(col_span)
                 y_pos = round(y_start + row_i * (row_h + 8.0), 2)
 
@@ -970,8 +981,8 @@ class ProfessionalNewspaperRenderer:
                     missing_glyphs_count += 1
                     warnings.append(f"Missing glyph (U+FFFD) detected in story {s.storyId}")
 
-        all_placed = len(placed_story_ids) >= min(expected_total_stories, sum(len(p.stories) for p in pages))
-        all_passed = (overlaps_count == 0 and bounds_violations_count == 0)
+        all_placed = len(placed_story_ids) == expected_total_stories
+        all_passed = all_placed and (overlaps_count == 0 and bounds_violations_count == 0)
 
         return RenderDiagnosticsReport(
             editionId=f"diag-{uuid.uuid4().hex[:8]}",
@@ -987,6 +998,10 @@ class ProfessionalNewspaperRenderer:
             warnings=warnings,
             allPassed=all_passed,
         )
+
+
+class EditionCapacityError(ValueError):
+    """The input would exceed the configured page budget."""
 
 
 def render_edition_from_blueprint(

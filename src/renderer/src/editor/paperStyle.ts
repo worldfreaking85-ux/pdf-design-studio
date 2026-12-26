@@ -422,7 +422,7 @@ export function splitHeadline(headline: string): { eyebrow: string; main: string
   if (dots?.index !== undefined) {
     const part1 = tidy(cleaned.slice(0, dots.index))
     const part2 = tidy(cleaned.slice(dots.index + dots[0].length))
-    if (part1.length >= 4 && part1.length <= 30 && part2.length >= 6 && !hasRepetitiveOverlap(part1, part2)) {
+    if (part1.length >= 4 && part1.length <= 30 && part2.length >= 6 && /\s/.test(part2) && !hasRepetitiveOverlap(part1, part2)) {
       return { eyebrow: part1, main: condenseHeadline(part2) }
     }
     // If it's a unified two-part headline ("సంక్షేమం, అభివృద్ధి.. సరిజోడుగా"), keep whole headline intact

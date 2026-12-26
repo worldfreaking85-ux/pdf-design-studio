@@ -1,3 +1,5 @@
+import { useReporters } from '@/store/reportersStore'
+import { newsValue, leadProfile, checkPageBudget, PageBudgetError } from './editionPolicy'
 import { designNews, validateLayoutGeometry, getStoryWrapMode, type DesignResult } from './autoLayout'
 import { makeText } from './model/defaults'
 import type { Block, NewsItem, ShapeBlock } from './model/types'
@@ -54,6 +56,13 @@ function mockStoryBlock(id: string, x: number, y: number, setup: ReturnType<type
 
 /** Runs browser-backed layout regressions; uses real DOM text metrics from textMeasure.ts. */
 export async function runAutoLayoutRegressionTests(): Promise<{ tests: string[]; pages: number; continued: number; notes: string[] }> {
+  assert(newsValue('రాష్ట్రవ్యాప్తంగా వరద హెచ్చరిక', '') > newsValue('సన్మాన సభ', 'సభ '.repeat(800)), 'Urgent alerts outrank long routine reports')
+  assert(leadProfile(0, true).layout === 'columns', 'Text-only leads must not reserve a photo')
+  assert(leadProfile(2, true).layout !== leadProfile(2, false).layout, 'Visual leads need a distinct treatment')
+  checkPageBudget(12, 12)
+  let blocked = false
+  try { checkPageBudget(13, 12) } catch (error) { blocked = error instanceof PageBudgetError }
+  assert(blocked, 'Overflow beyond twelve pages must require an editorial decision')
   const store = useDocument.getState()
   const snapshot = { doc: store.doc, assets: store.assets, versions: store.versions, filePath: store.filePath }
   const doc = snapshot.doc
@@ -199,8 +208,20 @@ export async function runAutoLayoutRegressionTests(): Promise<{ tests: string[];
     )
   }
   store.load({ doc: { ...doc, pages: [{ id: 'layout-regression-page', blocks: [] }], news, newsSeq: news.length }, assets: {}, versions: [], filePath: null })
+  const originalLimit = useReporters.getState().pageLimit
   let result: DesignResult
   try {
+    const before = useDocument.getState().doc
+    useReporters.getState().setPageLimit(1)
+    let rejected = false
+    try {
+      await designNews(news, {}, plan, { run: 1 })
+    } catch (error) {
+      if (!(error instanceof PageBudgetError)) throw error
+      rejected = true
+    }
+    assert(rejected && useDocument.getState().doc === before, 'Page limit must stop replacement before commit')
+    useReporters.getState().setPageLimit(12)
     result = await designNews(
       news,
       Object.fromEntries(news.map((item) => [item.id, 'general' as const])),
@@ -252,6 +273,7 @@ export async function runAutoLayoutRegressionTests(): Promise<{ tests: string[];
       }
     }
   } finally {
+    useReporters.getState().setPageLimit(originalLimit)
     useDocument.getState().load(snapshot)
   }
   assert(result.stories === news.length, `Expected ${news.length} unique stories in the layout, got ${result.stories}`)

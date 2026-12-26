@@ -1,5 +1,8 @@
+import { useReporters } from '@/store/reportersStore'
+import { PageBudgetError } from '@/editor/editionPolicy'
 /**
- * News review flow:
+ * AI order previews the whole edition and asks once before replacing pages.
+ * Manual news review flow:
  * News button ("News completed") → AI reads all news → category report → the front page is laid
  * out as empty boxes, one per front-page story → each story is designed into its box and the
  * editor allows it (next story) or denies it (another arrangement in the same box) → the inside
@@ -43,8 +46,9 @@ type PlannedDesign = DesignPlan & {
 
 /** The plan made when the news was read, used if the same news is designed. */
 let pending: PlannedDesign | null = null
+let previewRun: number | undefined
 
-const newsIds = (news: readonly NewsItem[]): string => news.map((n) => n.id).join(',')
+const newsIds = (news: readonly NewsItem[]): string => JSON.stringify(news.map(({ id, text, headline, deck, images }) => [id, text, headline, deck, images]))
 
 /** "photo_side" (server) → "photoSide", or null when it isn't one the engine knows. */
 function toLayout(name: string | null | undefined): LeadLayout | null {
@@ -115,16 +119,15 @@ export async function startNewsReview(): Promise<void> {
     const [plan] = await Promise.all([planNews(news), wait(AI_REPLY_DELAY_MS)])
     pending = plan && toDesignPlan(plan, news)
     const report = buildNewsReport(news, pending?.categoryOf)
-    const preview = await designNews(news, report.categoryOf, pending ?? undefined, { dryRun: true }).catch((err: unknown) => {
-      console.error(err)
-      return null
-    })
+    const preview = await designNews(news, report.categoryOf, pending ?? undefined, { dryRun: true })
+    previewRun = preview.run
     if (pending && preview?.run !== undefined) pending = { ...pending, run: preview.run, plannedPages: preview.pages }
     const by = plan
       ? ` (planned by ${plan.model}${plan.learned ? ', using what I learned from your reference papers and guidelines' : ''})`
       : ''
     dropSession()
-    const front = await layoutFront(news, report.categoryOf, pending ?? undefined, preview?.run).catch((err: unknown) => {
+    const automatic = useReporters.getState().orderMode === 'ai'
+    const front = automatic ? null : await layoutFront(news, report.categoryOf, pending ?? undefined, preview?.run).catch((err: unknown) => {
       console.error(err)
       return null
     })
@@ -136,7 +139,7 @@ export async function startNewsReview(): Promise<void> {
         kind: 'permission',
         text: front
           ? `${pagePlanText(preview?.pages, preview?.spaceDecision)}${layoutText(front, report.total)}${by}`
-          : `${pagePlanText(preview?.pages, preview?.spaceDecision)}Shall I design all ${stories(report.total)} now?${by}`,
+          : `${pagePlanText(preview?.pages, preview?.spaceDecision)}Design all ${stories(report.total)} and replace the current pages?${by}`,
         status: 'pending'
       }
     )
@@ -148,7 +151,7 @@ export async function startNewsReview(): Promise<void> {
     useChat.getState().replace(typingId!, {
       role: 'ai',
       kind: 'text',
-      text: 'Sorry, something went wrong while reading or laying out the news. Please try again.'
+      text: err instanceof PageBudgetError ? err.message : 'Sorry, something went wrong while reading or laying out the news. Please try again.'
     })
   } finally {
     useChat.getState().setBusy(false)
@@ -685,7 +688,7 @@ export async function answerDesign(messageId: string, allow: boolean): Promise<v
     const plan = pending?.ids === newsIds(news) ? pending : undefined
     pending = null
     const categoryOf = buildNewsReport(news, plan?.categoryOf).categoryOf
-    const [first] = await Promise.all([designNews(news, categoryOf, plan, { run: plan?.run }), wait(AI_REPLY_DELAY_MS / 2)])
+    const [first] = await Promise.all([designNews(news, categoryOf, plan, { run: plan?.run ?? previewRun }), wait(AI_REPLY_DELAY_MS / 2)])
     if (first.review && useModels.getState().online) {
       typingId = useChat.getState().replace(
         typingId!,

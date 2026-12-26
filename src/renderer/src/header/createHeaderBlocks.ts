@@ -1,3 +1,4 @@
+import { textOverflow } from '@/editor/textMeasure'
 import type { Block, PageSetup, TextBlock, ShapeBlock, ImageBlock, StoryRole } from '@/editor/model/types'
 import { makeText, makeShape, makeImage } from '@/editor/model/defaults'
 import type { NewspaperHeaderConfig } from './types'
@@ -176,6 +177,12 @@ export function createMastheadBlocks(
         padding: 0
       },
       story: storyRef
+    }
+    // The tagline starts at 44px. Measure actual Telugu glyphs, including fallback fonts.
+    while (titleBlock.style.fontSize > 12) {
+      const { horizontal, vertical } = textOverflow(titleBlock.text, titleBlock.style, textW, titleBlock.h)
+      if (!horizontal && !vertical) break
+      titleBlock.style.fontSize--
     }
     blocks.push(titleBlock)
   }

@@ -1,3 +1,4 @@
+import { checkPageBudget, leadProfile, newsValue } from './editionPolicy'
 /**
  * Auto-designs news stories onto pages: lead story big at the top, the rest
  * packed into the page columns (skyline packing). Every page is filled before
@@ -64,7 +65,7 @@ const START_LINES = 4
 /** Size of that subheading, as a share of a normal headline. */
 const JUMP_HEAD_SCALE = 0.7
 /** Stories on the front page (lead included) when the AI didn't choose them; the rest of each continues inside. */
-const FRONT_STORIES = 5
+const FRONT_STORIES = 9
 /** The AI's first-choice headline wins over an alternative that fits only this much better. */
 const HEADLINE_FIRST_BONUS = 0.03
 /** Thickness of the colour line over a story the AI gave a "rule" accent (at broadsheet width). */
@@ -386,10 +387,11 @@ function makeStory(item: NewsItem, category: NewsCategory, planned?: DesignPlan[
   const options = (planned?.headlineOptions ?? [])
     .map((opt) => splitHeadline(condenseHeadline(opt)))
     .filter((o) => o.main && o.main !== chosen.main)
+  const importance = planned?.importance ?? newsValue(parts.headline, parts.body)
   const composition: CompositionType = planned?.composition ?? (
-    (planned?.importance ?? 0) >= 8
+    importance >= 8
       ? (item.images.length >= 2 || category === 'movies' || category === 'sports' ? 'feature' : 'secondary')
-      : (planned?.importance ?? 0) <= 3
+      : importance <= 3
         ? 'brief'
         : 'secondary'
   )
@@ -403,7 +405,7 @@ function makeStory(item: NewsItem, category: NewsCategory, planned?: DesignPlan[
   return {
     item,
     category,
-    importance: planned?.importance ?? 0,
+    importance,
     area: planned?.area ?? null,
     ...parts,
     ...chosen,
@@ -411,7 +413,7 @@ function makeStory(item: NewsItem, category: NewsCategory, planned?: DesignPlan[
     highlights: planned?.highlights?.filter((h) => h.trim()) ?? [],
     photoFirst: false,
     tier: 1,
-    clip: planned?.clip ?? inferClip(planned?.importance ?? 0),
+    clip: planned?.clip ?? inferClip(importance),
     jumpHead: planned?.jumpHead?.trim() ?? '',
     options,
     shape: (item.images.length && planned?.photoShape) || 'rectangle',
@@ -498,7 +500,7 @@ function assignTiers(stories: Story[]): void {
  * Injects visual hierarchy, section accent banners, soft background tint panels,
  * diverse cutout photo shapes, and L/U-shape wrap intents across stories.
  */
-function applyEditorialArtDirection(stories: Story[], columns = 6, run = 0): void {
+function applyEditorialArtDirection(stories: Story[], columns = 6, run = 0, frontLimit = FRONT_STORIES): void {
   if (!stories.length) return
   const [lead, ...others] = stories
 
@@ -522,7 +524,6 @@ function applyEditorialArtDirection(stories: Story[], columns = 6, run = 0): voi
   // 2. Feature / highlight panel:
   // In Telugu papers, at least one prominent secondary feature on the front page
   // and at least one story on inside pages gets a tinted background panel (CATEGORY_TINT):
-  const frontLimit = Math.min(FRONT_STORIES, stories.length)
   const frontOthers = stories.slice(1, frontLimit)
   const insideStories = stories.slice(frontLimit)
 
@@ -716,8 +717,7 @@ function leadLayouts(story: Story, photoW: (layout: LeadLayout) => number): Lead
 
 /**
  * With a plan: its lead, then its front page in the AI's order, then the most important first.
- * Without: lead = longest story with a picture (or longest overall); the rest grouped by
- * category, longest first.
+ * Offline: stable news-value order, with submission order breaking ties.
  */
 function orderStories(stories: Story[], plan?: DesignPlan): Story[] {
   if (plan) {
@@ -735,16 +735,7 @@ function orderStories(stories: Story[], plan?: DesignPlan): Story[] {
       )
     return [lead, ...rest]
   }
-  const withImage = stories.filter((s) => s.item.images.length)
-  const pool = withImage.length ? withImage : stories
-  const lead = pool.reduce((a, b) => (b.item.text.length > a.item.text.length ? b : a))
-  const rest = stories
-    .filter((s) => s !== lead)
-    .sort(
-      (a, b) =>
-        CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category) || b.item.text.length - a.item.text.length
-    )
-  return [lead, ...rest]
+  return [...stories].sort((a, b) => b.importance - a.importance)
 }
 
 /**
@@ -1451,7 +1442,7 @@ export function getStoryWrapMode(
   if (effectivePageN % 2 === 0) {
     // Even pages (Page 2, Page 4, etc.): ONLY U-shape allowed!
     // Maximum 1 U-shape per page to prevent repetitive clones!
-    if (uCount === 0 && hasImages && span >= 2 && (story.layoutIntent === 'u_shape' || story.item.images.length > 0)) {
+    if (uCount === 0 && hasImages && span >= 2 && (story.layoutIntent === 'u_shape' || story.layoutIntent === 'standard')) {
       return 'u_shape'
     }
     return 'none'
@@ -1770,16 +1761,26 @@ export async function designNews(
   const repeats = [...batch.repeatOf].map(([copy, kept]) => ({ n: byId.get(copy)!.n, of: byId.get(kept)!.n }))
 
   const rawStories = unique.map((item) => makeStory(item, categoryOf[item.id] ?? 'general', plan?.stories[item.id]))
+  const { orderMode, pageLimit } = useReporters.getState()
   const stories =
-    useReporters.getState().orderMode === 'manual'
+    orderMode === 'manual'
       ? rawStories
       : orderStories(rawStories, plan)
-  // Seeded by the news and the design run, so different news (or designing again) gets a different page.
+  const chosen = new Set(plan?.front ?? [])
+  const leadStory = stories[0]!
+  const visual = leadStory.category === 'sports' || leadStory.category === 'movies' ||
+    leadStory.composition === 'feature' || leadStory.body.length < SHORT_LEAD
+  const profile = leadProfile(leadStory.item.images.length, visual)
+  const typicalLength = stories.slice(0, FRONT_STORIES).reduce((n, s) => n + s.body.length, 0) /
+    Math.min(stories.length, FRONT_STORIES)
+  const frontCount = chosen.size && orderMode === 'ai'
+    ? stories.filter((s, i) => i === 0 || chosen.has(s.item.id)).length
+    : Math.min(stories.length, leadStory.importance >= 9 ? 5 : typicalLength < 600 ? 9 : 7)
   const run = steps.run ?? designRuns++
   const pick = (key: string): number => hash(`${stories[0]!.item.id}|${stories[0]!.headline}|${run}|${key}`)
   stories.forEach((s, i) => (s.photoFirst = i > 0 && s.item.images.length > 0 && pick(s.item.id) % 3 === 0))
   assignTiers(stories)
-  applyEditorialArtDirection(stories, setup.columns, run)
+  applyEditorialArtDirection(stories, setup.columns, run, frontCount)
 
   const memory = useAiMemory.getState()
   const styles = roleStyles(setup, memory)
@@ -1821,11 +1822,12 @@ export async function designNews(
   const jumpH = measureText(jumpTo(99), jumpStyle(ctx, 'right'), columnSpan(setup, restSpan))
 
   const headerConfig = useHeaderStore.getState().config
-  const mastheadH = headerConfig.enabled ? Math.round(MASTHEAD_HEIGHT * ctx.scale) : 0
-  const folioH = headerConfig.enabled ? Math.round(FOLIO_HEIGHT * ctx.scale) : 0
+  const mastheadH = headerConfig.enabled ? MASTHEAD_HEIGHT : 0
+  const folioH = headerConfig.enabled ? FOLIO_HEIGHT : 0
   const frontTop = margins.top + mastheadH + (mastheadH ? 10 : 0)
   const insideTop = margins.top + folioH + (folioH ? 8 : 0)
 
+  const contentTop = (page: number) => page === 1 ? frontTop : insideTop
   const isBatchDesign = !steps.clip && !steps.inside
   const firstEmpty = doc0.pages.findIndex((p) => p.blocks.length === 0)
   const freePages = firstEmpty < 0 ? [] : doc0.pages.slice(firstEmpty).filter((p) => p.blocks.length === 0)
@@ -1839,7 +1841,7 @@ export async function designNews(
   const openSheet = (): Sheet => {
     const pageN = nextPageN()
     const existing = isBatchDesign ? doc0.pages[sheets.length] : freePages[sheets.length]
-    const startTop = pageN === 1 ? frontTop : insideTop
+    const startTop = contentTop(pageN)
     const sheet: Sheet = {
       pageId: existing?.id ?? newPage().id,
       pageN,
@@ -1859,7 +1861,7 @@ export async function designNews(
    * narrower than the narrowest story: nothing could ever fill it.
    */
   const leavesSliver = (sheet: Sheet, col: number, span: number, y: number): boolean => {
-    const open = (c: number): boolean => sheet.tops[c]! + STORY_GAP <= y + 1 || sheet.tops[c] === (sheet.pageN === 1 ? frontTop : insideTop)
+    const open = (c: number): boolean => sheet.tops[c]! + STORY_GAP <= y + 1 || sheet.tops[c] === (contentTop(sheet.pageN))
     let left = 0
     while (col - left - 1 >= 0 && open(col - left - 1)) left++
     let right = 0
@@ -1872,7 +1874,7 @@ export async function designNews(
     let best: { col: number; y: number; sliver: boolean } | null = null
     for (let c = 0; c + span <= columns; c++) {
       const top = Math.max(...sheet.tops.slice(c, c + span))
-      const y = top === margins.top ? top : top + STORY_GAP
+      const y = top === contentTop(sheet.pageN) ? top : top + STORY_GAP
       if (y + h > bottom) continue
       const sliver = leavesSliver(sheet, c, span, y)
       if (!best || y < best.y - 1 || (Math.abs(y - best.y) <= 1 && best.sliver && !sliver)) best = { col: c, y, sliver }
@@ -1908,7 +1910,7 @@ export async function designNews(
   }
   const onNewSheet = (span: number, h: number): Spot => {
     const sheet = openSheet()
-    return { sheet, span, slot: findSlot(sheet, span, h) ?? { col: 0, y: margins.top } }
+    return { sheet, span, slot: findSlot(sheet, span, h) ?? { col: 0, y: contentTop(sheet.pageN) } }
   }
 
   /**
@@ -2112,7 +2114,7 @@ export async function designNews(
       if (later) [now, later] = splitWithJump(open + rest, style, w, room, ctx)
       if (now.length > open.length) now = now.slice(open.length)
       else [now, later] = ['', rest]
-      if (!now && spot.slot.y > margins.top) {
+      if (!now && spot.slot.y > contentTop(spot.sheet.pageN)) {
         // The text needs more room than estimated: this part goes to the next page with room.
         const need = top.height + INNER_GAP + minStart + INNER_GAP + jumpH + imgCost + bCost
         spot = bestSpot([span], () => need, sheets.indexOf(spot.sheet) + 1) ?? onNewSheet(span, need)
@@ -2120,7 +2122,7 @@ export async function designNews(
       }
       if (!now) {
         // A full page still couldn't start this frame: keep the story (never drop it) but cut at a word.
-        const pageRoom = bottom - margins.top - top.height - INNER_GAP - insetCost(top, story, span, lead && top === head, spot.sheet.pageN, counts) - imgCost - bCost
+        const pageRoom = bottom - contentTop(spot.sheet.pageN) - top.height - INNER_GAP - insetCost(top, story, span, lead && top === head, spot.sheet.pageN, counts) - imgCost - bCost
         ;[now, later] = splitToFit(open + rest, style, w, Math.max(minStart, pageRoom))
         if (now.length > open.length) now = now.slice(open.length)
         else [now, later] = [rest, '']
@@ -2221,7 +2223,7 @@ export async function designNews(
       boxedNewsTints.set(id, pageTints[k % pageTints.length]!)
     })
 
-    const sheetTop = sheet.pageN === 1 ? frontTop : insideTop
+    const sheetTop = contentTop(sheet.pageN)
     const panels = boxes
       .filter((box) => {
         const ref = box.blocks[0]?.story
@@ -2592,22 +2594,7 @@ export async function designNews(
       return height
     }
 
-    // As many as the AI put on the front page (the lead always); without its list, clip and importance.
-    const chosen = new Set(plan?.front ?? [])
-    const count = chosen.size
-      ? Math.max(1, stories.filter((s, i) => i === 0 || chosen.has(s.item.id)).length)
-      : Math.min(
-          stories.length,
-          plan
-            ? Math.max(
-                1,
-                Math.min(
-                  FRONT_STORIES,
-                  stories.filter((s, i) => i === 0 || s.clip === 'large' || s.clip === 'medium' || s.importance >= 6).length
-                )
-              )
-            : FRONT_STORIES
-        )
+    const count = frontCount
     const [lead, ...others] = stories.slice(0, count)
     const shown = Math.max(1, Math.min(2, lead!.item.images.length))
     const photoW = (l: LeadLayout, span: number): number => {
@@ -2617,14 +2604,8 @@ export async function designNews(
     const sharpAt = (l: LeadLayout, span: number): boolean =>
       lead!.item.images.slice(0, 2).every((id) => photoW(l, span) <= photoMaxW(id))
     const fits = leadLayouts(lead!, (l) => photoW(l, leadSpan))
-    const layout =
-      lead && lead.layoutIntent === 'u_shape'
-        ? 'classic'
-        : lead && lead.layoutIntent === 'l_shape'
-          ? 'photoSide'
-          : plan?.layout && fits.includes(plan.layout)
-            ? plan.layout
-            : fits[pick('layout') % fits.length]!
+    const layout = plan?.layout && fits.includes(plan.layout) ? plan.layout
+      : fits.includes(profile.layout) ? profile.layout : fits[0]!
     leadArrangement = layout
     if (steps.clip) {
       // One story fills its clip as the editor left it: the text is cut (it continues inside) or the photo grows into spare room.
@@ -2740,7 +2721,7 @@ export async function designNews(
     const contentHFront = bottom - frontTop
     const leadNeed = header(lead!, frontSpan, true, ctx, false).height + 2 * INNER_GAP + jumpH +
       LEAD_MIN_LINES * styles.body.fontSize * styles.body.lineHeight
-    const leadRoom = count === 1 ? contentHFront : Math.min(contentHFront * LEAD_MAX_SHARE, Math.max(contentHFront * LEAD_SHARE, leadNeed))
+    const leadRoom = count === 1 ? contentHFront : Math.min(contentHFront * LEAD_MAX_SHARE, Math.max(contentHFront * (plan?.layout ? LEAD_SHARE : profile.share), leadNeed))
     const leadSlot = { col: leadCol, y: frontTop }
     const placeLead = (room: number): number | null => {
       const h =
@@ -3214,13 +3195,13 @@ export async function designNews(
 
     for (const plan of plans) {
       const parts: { part: Part; col: number; span: number; y: number }[] = []
-      const tops = Array.from({ length: columns }, () => margins.top)
+      const tops = Array.from({ length: columns }, () => contentTop(sheet.pageN))
       let fits = true
 
       for (const slot of plan) {
         const item = items[slot.itemIndex]!
         const part = makePart(item, slot.span)
-        let y = margins.top
+        let y = contentTop(sheet.pageN)
         if (slot.yType === 'after_col') {
           const tc = slot.targetCol ?? slot.col
           y = tops[tc]! + STORY_GAP
@@ -3340,6 +3321,9 @@ export async function designNews(
 
   verifyContinuations(sheets)
 
+  if (!steps.clip) {
+    for (const sheet of sheets) if (sheet.blocks.length) checkPageBudget(sheet.pageN, pageLimit)
+  }
   if (steps.layout) {
     // Each front-page story's clip reaches down to the story under it (or the page foot), so the white space around it is its own to fill.
     if (sheets[0]!.pageN !== 1 || leadArrangement === null) return { ...nothing, clips: [] }
@@ -3532,7 +3516,7 @@ export async function designNews(
       strokeWidth: 0
     })
 
-    const sheetTop = sheet.pageN === 1 ? frontTop : insideTop
+    const sheetTop = contentTop(sheet.pageN)
     const sBoxes = storyBoxes(sheet)
     const rules: Block[] = []
 

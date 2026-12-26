@@ -1,9 +1,10 @@
 from typing import Any
-from fastapi import APIRouter
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 
 from app.agents.editor import plan_page
 from app.composition_renderer import (
+    EditionCapacityError,
     RenderedEdition,
     render_edition_from_blueprint,
 )
@@ -49,6 +50,7 @@ class RenderBlueprintRequest(BaseModel):
 
 
 class RenderEditionRequest(BaseModel):
+    page_count_target: int = Field(12, ge=1, le=12)
     news: list[dict[str, Any]]
     images: list[dict[str, Any]] = []
     target_region: str = "Telangana"
@@ -64,6 +66,7 @@ class EvaluateQualityRequest(BaseModel):
 
 
 class ProduceEditionRequest(BaseModel):
+    page_count_target: int = Field(12, ge=1, le=12)
     news: list[dict[str, Any]]
     images: list[dict[str, Any]] = []
     target_region: str = "Telangana"
@@ -129,11 +132,22 @@ async def render_blueprint(req: RenderBlueprintRequest) -> RenderedEdition:
     Step 3: Converts Step 2 DesignBlueprint into a complete, rendered, multi-page edition
     with real Telugu typography, continuous text flow, pagination, and diagnostic checks.
     """
-    return render_edition_from_blueprint(
+    return _render_limited(
+        12,
         blueprint=req.blueprint,
         publication_key=req.publication_key,
         date_str=req.date_str,
     )
+
+
+def _render_limited(limit: int, **kwargs: Any) -> RenderedEdition:
+    try:
+        result = render_edition_from_blueprint(**kwargs)
+    except EditionCapacityError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if len(result.pages) > limit:
+        raise HTTPException(422, f"Need {len(result.pages)} pages, limit is {limit}.")
+    return result
 
 
 @router.post("/render-edition")
@@ -147,13 +161,14 @@ async def render_edition(req: RenderEditionRequest) -> RenderedEdition:
         news_items=req.news,
         images_meta=req.images,
         target_region=req.target_region,
-        page_count_target=1,
+        page_count_target=req.page_count_target,
     )
     blueprint = build_design_blueprint_from_batch(
         batch=batch,
         preset_key=req.page_preset,
     )
-    return render_edition_from_blueprint(
+    return _render_limited(
+        req.page_count_target,
         blueprint=blueprint,
         publication_key=req.publication_key,
         all_stories_pool=batch.stories,
@@ -187,7 +202,7 @@ async def produce_edition(req: ProduceEditionRequest) -> QualityEvaluationReport
         news_items=req.news,
         images_meta=req.images,
         target_region=req.target_region,
-        page_count_target=1,
+        page_count_target=req.page_count_target,
     )
     # 2. Step 2: Design Blueprint
     blueprint = build_design_blueprint_from_batch(
@@ -195,7 +210,8 @@ async def produce_edition(req: ProduceEditionRequest) -> QualityEvaluationReport
         preset_key=req.page_preset,
     )
     # 3. Step 3: Composition, Typesetting & Pagination
-    rendered = render_edition_from_blueprint(
+    rendered = _render_limited(
+        req.page_count_target,
         blueprint=blueprint,
         publication_key=req.publication_key,
         all_stories_pool=batch.stories,
@@ -224,6 +240,7 @@ class PreflightExportRequest(BaseModel):
 
 
 class FullPipelineRequest(BaseModel):
+    page_count_target: int = Field(12, ge=1, le=12)
     news: list[dict[str, Any]]
     images: list[dict[str, Any]] = []
     target_region: str = "Telangana"
@@ -280,7 +297,7 @@ async def full_production_pipeline(req: FullPipelineRequest) -> ProductionDelive
         news_items=req.news,
         images_meta=req.images,
         target_region=req.target_region,
-        page_count_target=1,
+        page_count_target=req.page_count_target,
     )
     # 2. Step 2: Adaptive Design Decision Engine
     blueprint = build_design_blueprint_from_batch(
@@ -288,7 +305,8 @@ async def full_production_pipeline(req: FullPipelineRequest) -> ProductionDelive
         preset_key=req.page_preset,
     )
     # 3. Step 3: Composition, Typesetting & Pagination
-    rendered = render_edition_from_blueprint(
+    rendered = _render_limited(
+        req.page_count_target,
         blueprint=blueprint,
         publication_key=req.publication_key,
         all_stories_pool=batch.stories,
