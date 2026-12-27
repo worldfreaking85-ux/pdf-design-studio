@@ -135,7 +135,7 @@ function NewsUploadDialog({ editingId }: { editingId: string | null }) {
         </div>
       )}
 
-      {!existing && (
+      {window.desktop && !existing && (
         <div
           style={{
             display: 'flex',

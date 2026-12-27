@@ -7,12 +7,14 @@
   "main": "./out/main/index.js",
   "type": "commonjs",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "node scripts/dev.mjs",
     "build": "npm run typecheck && electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc -b",
     "dist": "npm run build && electron-builder --win",
-    "demo": "node scripts/demo.mjs"
+    "demo": "node scripts/demo.mjs",
+    "dev:desktop": "electron-vite dev",
+    "dev:web": "node scripts/web.mjs"
   },
   "build": {
     "appId": "in.newsdesk.editor",

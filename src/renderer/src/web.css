@@ -1,0 +1,22 @@
+.web-editor { height:100dvh; grid-template-rows:auto auto minmax(0,1fr) auto }
+.web-editor .workspace {grid-template-columns:340px minmax(0,1fr)}
+.webbar,.webstatus {display:flex;align-items:center;background:var(--panel);padding:5px 10px;gap:4px;border-bottom:1px solid var(--line)}
+.webbar strong {margin-right:auto;color:var(--accent);font-size:17px}
+.webbar button {font-size:13px;font-weight:600;min-height:40px;padding:0 9px;border-radius:7px}
+.webbar button[aria-pressed=true],.webbar button:hover {background:var(--accent);color:white}
+.webbar button:disabled {opacity:.45}
+.webstatus {display:block;padding:10px;font-size:13px;max-height:15vh;overflow:auto}
+.web-editor .news-done label {display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.web-editor select {min-height:32px}
+@media screen and (max-width:800px) {
+  .web-editor .workspace {grid-template-columns:minmax(0,1fr)}
+  .show-news .center,.show-pages .news-panel {display:none}
+  .webbar {padding:4px;gap:2px;overflow:auto}
+  .webbar button {white-space:nowrap;padding:0 7px}
+  .web-editor .canvas {touch-action:pan-x pan-y pinch-zoom}
+  .bs-modal,.header-modal {width:96vw!important;max-width:96vw;max-height:94dvh!important;min-width:0}
+  .bs-body,.header-modal-body {overflow:auto;min-height:0;padding:12px}
+  .bs-modal textarea,.bs-modal input,.header-modal input {font-size:16px;min-width:0}
+  .web-editor .fab {width:44px;height:44px}
+}
+@media print {.webbar,.webstatus {display:none!important} .web-editor .center{display:block!important}}

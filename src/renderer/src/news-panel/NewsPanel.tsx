@@ -11,7 +11,7 @@ import { DesignedNews, useDesignedStories } from './designed-news'
 import { NewsAiButton } from './news-ai-button'
 import { HeaderCard } from '@/header'
 
-export function NewsPanel() {
+export function NewsPanel({ footer }: { footer?: React.ReactNode }) {
   const news = useDocument((s) => s.doc.news)
   const storyCount = useDesignedStories().length
   const [showDesigned, setShowDesigned] = useState(false)
@@ -19,6 +19,7 @@ export function NewsPanel() {
   const seenAlertIds = useRef<Set<number>>(new Set())
 
   useEffect(() => {
+    if (!window.desktop) return
     void refreshOverview()
     const timer = window.setInterval(() => void refreshOverview(), 5000)
     return () => window.clearInterval(timer)
@@ -108,7 +109,7 @@ export function NewsPanel() {
       </div>
 
       {/* Footer: Bottom "News" / "News completed" AI generation button */}
-      <NewsAiButton />
+      {footer ?? <NewsAiButton />}
     </aside>
   )
 }
