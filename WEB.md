@@ -1,6 +1,8 @@
 # Mobile browser editor
 
-Use Node 22 or 24 in a fresh GitHub Codespace on the mobile-web branch. Keep the port private.
+Create a GitHub Codespace on the mobile-web branch. The NewsDesk AI dev container installs dependencies and checks the web build once during creation. Wait for setup to finish, then run `npm run dev`. Keep port 5173 private. On later starts, run the same command without reinstalling.
+
+For a manually configured workspace use Node 22 or 24. In a saved Codex environment select the mobile-web branch and use the first command below for setup. Run the second command when you want to start the editor.
 
 ```sh
 npm ci --ignore-scripts
