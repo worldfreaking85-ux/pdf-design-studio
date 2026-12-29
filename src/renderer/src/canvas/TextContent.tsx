@@ -151,7 +151,7 @@ export const TextContent = memo(function TextContent({ block, pageId, editing }:
           </p>
         ))}
       </div>
-      {fixed && isOverflowing && !editing && (
+      {isParagraph && fixed && isOverflowing && !editing && (
         <div className="txt-read-more-overlay" style={overlayBg ? { background: overlayBg } : undefined}>
           <button
             type="button"
